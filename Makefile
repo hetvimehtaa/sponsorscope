@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: setup lint format test run revalidate preflight collect warehouse quality register check-phase0 check-phase1 check-phase2 check-phase3
+.PHONY: match setup lint format test run revalidate preflight collect warehouse quality register check-phase0 check-phase1 check-phase2 check-phase3
 
 setup:
 	test -d .venv || /opt/homebrew/bin/python3.11 -m venv .venv
@@ -38,15 +38,18 @@ quality:
 run: register collect warehouse quality
 
 revalidate:
-	@echo "revalidate: no gold sheets yet (created in Phases 2, 3, 7)."
+	$(PY) -m sponsorscope.evaluation.revalidate
 
 check-phase0: lint test
 
 check-phase1:
 	$(PY) -m sponsorscope.ingest.check_phase1
 
+match:
+	$(PY) -m sponsorscope.matching.pipeline
+
 check-phase2:
-	.venv/bin/pytest tests/test_matching.py
+	.venv/bin/pytest tests/test_matching.py && test -f docs/match_report.md && test -f docs/human_validation/employer_match_gold.csv
 
 check-phase3:
 	.venv/bin/pytest tests/test_skills_regex.py

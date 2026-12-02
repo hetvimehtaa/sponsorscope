@@ -47,3 +47,24 @@ def test_match_employers_flags(synthetic_register):
     )
     m = match_employers(ads, synthetic_register)
     assert list(m.sort_values("job_id")["sponsor_flag"]) == [True, False, True]
+
+
+def test_core_name_goes_to_review_not_auto_accept():
+    reg = pd.DataFrame({"organisation_name": ["Fabrikam Bank PLC"], "town": ["London"]})
+    idx = RegisterIndex.build(reg)
+    m = match_one("Fabrikam", "London", idx)
+    assert m["match_method"] == "review" and m["matched_org"] == "Fabrikam Bank PLC"
+
+
+def test_top_candidates_ranked():
+    from sponsorscope.matching.fuzzy import top_candidates
+
+    reg = pd.DataFrame(
+        {
+            "organisation_name": ["Fabrikam Bank PLC", "Fabrikam Foods Ltd", "Zebra Ltd"],
+            "town": ["London", "Leeds", "York"],
+        }
+    )
+    idx = RegisterIndex.build(reg)
+    cands = top_candidates(normalise_name("Fabrikam Bank"), idx, k=2)
+    assert cands[0][0] == "Fabrikam Bank PLC" and len(cands) == 2

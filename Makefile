@@ -1,0 +1,52 @@
+PY := .venv/bin/python
+PIP := .venv/bin/pip
+
+.PHONY: setup lint format test run revalidate preflight collect warehouse quality register check-phase0 check-phase1 check-phase2 check-phase3
+
+setup:
+	test -d .venv || /opt/homebrew/bin/python3.11 -m venv .venv
+	$(PIP) install -q -r requirements-dev.txt
+	$(PIP) install -q -e . --no-deps
+	.venv/bin/pre-commit install || true
+
+lint:
+	.venv/bin/ruff check src tests
+	.venv/bin/ruff format --check src tests
+
+format:
+	.venv/bin/ruff check --fix src tests
+	.venv/bin/ruff format src tests
+
+test:
+	.venv/bin/pytest
+
+preflight:
+	$(PY) -m sponsorscope.preflight
+
+register:
+	$(PY) -m sponsorscope.ingest.register
+
+collect:
+	$(PY) -m sponsorscope.ingest.reed_collector
+
+warehouse:
+	$(PY) -m sponsorscope.ingest.warehouse
+
+quality:
+	$(PY) -m sponsorscope.ingest.quality
+
+run: register collect warehouse quality
+
+revalidate:
+	@echo "revalidate: no gold sheets yet (created in Phases 2, 3, 7)."
+
+check-phase0: lint test
+
+check-phase1:
+	$(PY) -m sponsorscope.ingest.check_phase1
+
+check-phase2:
+	.venv/bin/pytest tests/test_matching.py
+
+check-phase3:
+	.venv/bin/pytest tests/test_skills_regex.py

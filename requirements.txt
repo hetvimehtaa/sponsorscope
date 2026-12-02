@@ -1,0 +1,11 @@
+# Core runtime (Phases 0-3). Later-phase packages are added and pinned when those phases start.
+duckdb==2.0.1
+pandas==3.1.2
+pyarrow==26.0.1
+rapidfuzz==3.14.7
+pandera==0.36.0
+requests==2.34.2
+python-dotenv==1.2.4
+pydantic==2.14.4
+tenacity==9.1.4
+google-genai==3.6.1

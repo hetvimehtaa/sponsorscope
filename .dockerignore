@@ -1,0 +1,6 @@
+.venv
+data
+.env
+mlruns
+.git
+__pycache__

@@ -20,6 +20,8 @@ def make():
         "text": ["Python data analyst role", "Excel reporting for NHS trust",
                  "Finance analyst with Excel", "Finance analyst Python modelling"],
         "sponsor_flag": [True, False, True, True], "seniority": ["entry", "entry", "mid", "mid"],
+        "employer": ["Emp A", "Emp B", "Emp C", "Emp C"], "title": ["T1", "T2", "T3", "T3"],
+        "url": ["u1", "u2", "u3", "u3"],
     })  # fmt: skip
     emb = np.vstack([toy_embed(t) for t in chunks["text"]])
     overlap = lambda q, ts: [len(set(q.lower().split()) & set(t.lower().split())) for t in ts]  # noqa: E731

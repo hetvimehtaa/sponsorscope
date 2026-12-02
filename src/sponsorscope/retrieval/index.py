@@ -50,6 +50,7 @@ def build() -> dict:
     from sponsorscope.analysis.data import load
 
     ads, _ = load(connect(DB_PATH))
+    ads = ads[ads["in_scope"]]
     chunks = build_chunks(ads)
     model = SentenceTransformer(EMB_MODEL, device="cpu")
     emb = model.encode(chunks["text"].tolist(), normalize_embeddings=True, batch_size=64,

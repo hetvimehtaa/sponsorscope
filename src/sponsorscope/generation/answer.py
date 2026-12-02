@@ -74,7 +74,7 @@ def _skills_in(q: str) -> list[str]:
 
 def aggregate_answer(q: str, ads: pd.DataFrame) -> Answer:
     """Answer 'what share / how many / median pay' questions with computed numbers."""
-    df = ads[~ads["is_agency"]]
+    df = ads[~ads["is_agency"] & ads.get("in_scope", True)]
     scope = "direct-employer ads"
     if re.search(r"(?i)\b(graduate|entry|junior)\b", q):
         df, scope = df[df["seniority"] == "entry"], "entry-level direct-employer ads"

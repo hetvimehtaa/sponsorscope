@@ -76,6 +76,7 @@ class ReedClient:
     session: requests.Session | None = None
     _last_call: float = 0.0
     calls_made: int = 0
+    limit_sleep: float = HOURLY_LIMIT_SLEEP
 
     def __post_init__(self) -> None:
         self.session = self.session or requests.Session()
@@ -91,13 +92,25 @@ class ReedClient:
             time.sleep(wait)
         self._last_call = time.monotonic()
 
+    def get(self, path: str, params: dict | None = None) -> dict:
+        """GET with backoff retries; waits out Reed's hourly request limit."""
+        while True:
+            try:
+                return self._get_once(path, params)
+            except HourlyLimitExceeded:
+                print(
+                    f"[reed] hourly request limit reached; sleeping {self.limit_sleep:.0f}s",
+                    flush=True,
+                )
+                time.sleep(self.limit_sleep)
+
     @retry(
         retry=retry_if_exception(_is_retryable),
         wait=wait_exponential(multiplier=2, min=2, max=120),
         stop=stop_after_attempt(6),
         reraise=True,
     )
-    def get(self, path: str, params: dict | None = None) -> dict:
+    def _get_once(self, path: str, params: dict | None = None) -> dict:
         self._throttle()
         resp = self.session.get(f"{BASE_URL}{path}", params=params, timeout=30)
         self.calls_made += 1
@@ -126,17 +139,21 @@ def search_pages(
     client: ReedClient,
     term: str,
     max_results: int,
-    agency_only: bool = False,
+    poster: str = "all",
     cache_dir: Path = REED_CACHE,
 ) -> Iterable[dict]:
-    """Yield search result rows for one term, paging until exhausted or max_results."""
-    tag = "agency" if agency_only else "all"
+    """Yield search result rows for one term, paging until exhausted or max_results.
+
+    poster: "all", "agency" (postedByRecruitmentAgency) or "direct" (postedByDirectEmployer).
+    """
     skip = 0
     while skip < max_results:
         params = {"keywords": term, "resultsToTake": PAGE_SIZE, "resultsToSkip": skip}
-        if agency_only:
+        if poster == "agency":
             params["postedByRecruitmentAgency"] = "true"
-        path = cache_dir / "search" / f"{slug(term)}__{tag}__{skip:05d}.json"
+        elif poster == "direct":
+            params["postedByDirectEmployer"] = "true"
+        path = cache_dir / "search" / f"{slug(term)}__{poster}__{skip:05d}.json"
         page = _cached(path, lambda p=params: client.get("/search", p))
         results = page.get("results", [])
         yield from results
@@ -163,7 +180,9 @@ def collect(
     started = datetime.now(UTC).isoformat(timespec="seconds")
     job_ids: set[int] = set()
     agency_ids: set[int] = set()
+    direct_ids: set[int] = set()
     hits: list[dict] = []
+    client.limit_sleep = sleep_on_limit
 
     for term in terms:
         n = 0
@@ -171,33 +190,31 @@ def collect(
             job_ids.add(row["jobId"])
             hits.append({"term": term, "jobId": row["jobId"]})
             n += 1
-        for row in search_pages(client, term, max_per_term, agency_only=True, cache_dir=cache_dir):
+        for row in search_pages(client, term, max_per_term, "agency", cache_dir=cache_dir):
             agency_ids.add(row["jobId"])
+        # direct-employer pass: the mixed pass is capped, and direct ads are the main population
+        for row in search_pages(client, term, max_per_term, "direct", cache_dir=cache_dir):
+            direct_ids.add(row["jobId"])
+            if row["jobId"] not in job_ids:
+                job_ids.add(row["jobId"])
+                hits.append({"term": term, "jobId": row["jobId"]})
+                n += 1
         print(f"[search] {term!r}: {n} hits, {len(job_ids)} unique so far")
 
     (cache_dir / "search_hits.json").write_text(json.dumps(hits))
     (cache_dir / "agency_ids.json").write_text(json.dumps(sorted(agency_ids)))
+    (cache_dir / "direct_ids.json").write_text(json.dumps(sorted(direct_ids)))
 
     failed: list[int] = []
     # direct-employer ads first: they form the main analysis population
-    ordered = sorted(job_ids, key=lambda j: (j in agency_ids, j))
+    ordered = sorted(job_ids, key=lambda j: (j not in direct_ids, j in agency_ids, j))
     for i, job_id in enumerate(ordered, 1):
-        while True:
-            try:
-                fetch_details(client, job_id, cache_dir=cache_dir)
-                break
-            except HourlyLimitExceeded:
-                print(
-                    f"[details] hourly limit reached at {i}/{len(ordered)}; "
-                    f"sleeping {sleep_on_limit}s",
-                    flush=True,
-                )
-                time.sleep(sleep_on_limit)
-            except requests.HTTPError as exc:  # e.g. ad expired between search and details
-                failed.append(job_id)
-                status = exc.response.status_code if exc.response is not None else exc
-                print(f"[details] {job_id}: {status}")
-                break
+        try:
+            fetch_details(client, job_id, cache_dir=cache_dir)
+        except requests.HTTPError as exc:  # e.g. ad expired between search and details
+            failed.append(job_id)
+            status = exc.response.status_code if exc.response is not None else exc
+            print(f"[details] {job_id}: {status}")
         if i % 250 == 0:
             print(f"[details] {i}/{len(job_ids)}", flush=True)
 
@@ -210,6 +227,7 @@ def collect(
         "search_hits": len(hits),
         "unique_job_ids": len(job_ids),
         "agency_flagged_ids": len(agency_ids),
+        "direct_flagged_ids": len(direct_ids),
         "details_failed": len(failed),
         "api_calls_this_run": client.calls_made,
     }

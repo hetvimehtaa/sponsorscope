@@ -76,12 +76,31 @@ def clean_salary(
     }
 
 
-def is_agency(employer_name: str | None, job_id: int, api_agency_ids: set[int]) -> tuple[bool, str]:
+def poster_type(
+    employer_name: str | None,
+    job_id: int,
+    api_agency_ids: set[int],
+    api_direct_ids: set[int] | None = None,
+) -> tuple[str, str]:
+    """Return (poster, source): poster is 'direct', 'agency' or 'unknown'.
+
+    Reed's search filters are authoritative. With direct IDs available, an ad in neither
+    filtered list is 'unknown' (its term hit the result cap) unless the name looks like an agency.
+    """
     if job_id in api_agency_ids:
-        return True, "reed_api_filter"
+        return "agency", "reed_api_filter"
+    if api_direct_ids is not None and job_id in api_direct_ids:
+        if employer_name and AGENCY_NAME_PATTERN.search(employer_name):
+            return "agency", "name_pattern"
+        return "direct", "reed_api_filter"
     if employer_name and AGENCY_NAME_PATTERN.search(employer_name):
-        return True, "name_pattern"
-    return False, "none"
+        return "agency", "name_pattern"
+    return ("unknown", "none") if api_direct_ids is not None else ("direct", "none")
+
+
+def is_agency(employer_name: str | None, job_id: int, api_agency_ids: set[int]) -> tuple[bool, str]:
+    poster, src = poster_type(employer_name, job_id, api_agency_ids)
+    return poster == "agency", src
 
 
 def normalise_text_key(text: str | None) -> str:
@@ -103,7 +122,9 @@ def deduplicate(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return df.reset_index(drop=True), {"dup_job_id": n_id, "dup_content": n_content}
 
 
-def clean_ads(raw: pd.DataFrame, api_agency_ids: set[int]) -> tuple[pd.DataFrame, dict]:
+def clean_ads(
+    raw: pd.DataFrame, api_agency_ids: set[int], api_direct_ids: set[int] | None = None
+) -> tuple[pd.DataFrame, dict]:
     """Turn raw Reed detail records (one row per API response) into the clean ads table."""
     rows = []
     for r in raw.to_dict("records"):
@@ -114,13 +135,15 @@ def clean_ads(raw: pd.DataFrame, api_agency_ids: set[int]) -> tuple[pd.DataFrame
             r.get("salaryType"),
             r.get("currency") or "GBP",
         )
-        agency, agency_src = is_agency(r.get("employerName"), int(r["jobId"]), api_agency_ids)
+        poster, agency_src = poster_type(
+            r.get("employerName"), int(r["jobId"]), api_agency_ids, api_direct_ids
+        )
         rows.append(
             {
                 "job_id": int(r["jobId"]),
                 "employer_id": r.get("employerId"),
-                "employer_name": (r.get("employerName") or "").strip(),
-                "job_title": (r.get("jobTitle") or "").strip(),
+                "employer_name": html.unescape(r.get("employerName") or "").strip(),
+                "job_title": html.unescape(r.get("jobTitle") or "").strip(),
                 "seniority": seniority(r.get("jobTitle")),
                 "role_family": role_family(r.get("jobTitle")),
                 "location": (r.get("locationName") or "").strip(),
@@ -134,7 +157,9 @@ def clean_ads(raw: pd.DataFrame, api_agency_ids: set[int]) -> tuple[pd.DataFrame
                 "salary_type": r.get("salaryType"),
                 "salary_text": r.get("salary"),
                 **sal,
-                "is_agency": agency,
+                "poster": poster,
+                # anything not confirmed as a direct employer is kept out of the main analysis
+                "is_agency": poster != "direct",
                 "agency_source": agency_src,
                 "job_url": r.get("jobUrl"),
                 "description": redact(desc),

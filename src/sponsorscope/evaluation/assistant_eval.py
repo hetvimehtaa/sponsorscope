@@ -178,6 +178,7 @@ def _failure_line(r) -> str:
 
 def run() -> dict:
     ads, skills = load()
+    ads = ads[ads["in_scope"]]
     rng = np.random.default_rng(SEED)
     lookup_all = build_lookup(ads, skills, 30, SEED)
     golden = (

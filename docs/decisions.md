@@ -28,3 +28,9 @@
 ## D3 (2026-12-02): LightGBM on macOS without Homebrew libomp
 
 The LightGBM 4.7.0 macOS wheel loads `@rpath/libomp.dylib`, and Homebrew's libomp is not installed. Installing it would change the system outside this project, so I didn't. `make pay` instead sets `DYLD_LIBRARY_PATH` to the libomp copy that scikit-learn bundles inside `.venv`, and LightGBM loaded and trained correctly that way. This applies only to the pay target, so that two OpenMP runtimes (torch and scikit-learn) are never loaded into the same process.
+
+## D4 (2026-12-02): Analysis scope is data and analytics role families
+
+Reed's keyword search matches the whole ad text, so terms like "junior analyst" also return out-of-scope jobs. A sample of ads with role_family "other" included trainee network engineers, sales executives and field service engineers. The analyses (Phases 4 to 7) and the retrieval index therefore keep only ads whose title falls in a data or analytics role family: data_scientist, ml_ai_engineer, business_analyst, data_analyst, consulting, finance_fintech, technology_analyst and other_analyst.
+
+Ingestion, cleaning and matching still run on all ads, and data_quality.md reports every ad collected. Job titles and employer names are HTML-unescaped during cleaning (for example `&amp;` becomes `&`).

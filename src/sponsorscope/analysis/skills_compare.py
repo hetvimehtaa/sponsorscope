@@ -129,6 +129,7 @@ def _pct(x: float) -> str:
 def run() -> dict:
     FIG.mkdir(parents=True, exist_ok=True)
     ads, skills = load()
+    ads = ads[ads["in_scope"]]
     direct = ads[~ads["is_agency"]]
     main = direct[direct["seniority"] == "entry"]
     agency = ads[ads["is_agency"]]
@@ -192,6 +193,7 @@ def run() -> dict:
         "",
         "## Populations",
         "",
+        "All populations are restricted to data and analytics role families (decision D4).",
         f"- Main: entry-level ads from direct employers, n = {len(main):,}. Of these, "
         f"{int(main['sponsor_flag'].sum()):,} are from licensed sponsors "
         f"({_pct(sponsor_share)}, 95% CI {_pct(lo)} to {_pct(hi)}).",

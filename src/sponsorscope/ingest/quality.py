@@ -28,7 +28,8 @@ def build_report() -> str:
     ).fetchall()
     disclosed = con.execute("SELECT avg(salary_disclosed::INT) FROM ads_clean").fetchall()[0][0]
     agency = con.execute(
-        "SELECT agency_source, count(*) FROM ads_clean GROUP BY 1 ORDER BY 2 DESC"
+        "SELECT poster || ' (' || agency_source || ')', count(*) FROM ads_clean "
+        "GROUP BY 1 ORDER BY 2 DESC"
     ).fetchall()
     sal = con.execute(
         "SELECT quantile_cont(salary_mid, [0.1, 0.5, 0.9]) FROM ads_clean WHERE salary_disclosed"
@@ -65,7 +66,11 @@ def build_report() -> str:
         )
     lines += [
         "",
-        "## Recruitment-agency flag",
+        "## Who posted the ad",
+        "",
+        "Reed's postedByDirectEmployer and postedByRecruitmentAgency search filters, plus an "
+        "agency-name pattern. 'unknown' means the ad came only from a capped mixed search. "
+        "Only 'direct' ads enter the main analysis.",
         "",
         *[f"- {s}: {k:,}" for s, k in agency],
         "",

@@ -82,7 +82,9 @@ def main() -> None:
     ads = con.execute(
         "SELECT job_id, job_title, description, role_family, seniority FROM ads_clean"
     ).df()
-    silver_ads = stratified_sample(ads, "role_family", SILVER_N, min_per=5, seed=42)
+    silver_ads = stratified_sample(
+        ads[ads["role_family"] != "other"], "role_family", SILVER_N, min_per=5, seed=42
+    )
     records = silver_ads.to_dict("records")
     ids = silver_ads["job_id"].tolist()
 

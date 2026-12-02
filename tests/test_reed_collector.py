@@ -36,7 +36,12 @@ class FakeSession:
         if url.endswith("/search"):
             skip, take = params["resultsToSkip"], params["resultsToTake"]
             agency = params.get("postedByRecruitmentAgency") == "true"
-            ids = [i for i in range(1, self.total + 1) if not agency or i % 10 == 0]
+            direct = params.get("postedByDirectEmployer") == "true"
+            ids = [
+                i
+                for i in range(1, self.total + 1)
+                if (not agency or i % 10 == 0) and (not direct or i % 10 != 0)
+            ]
             page = [{"jobId": i} for i in ids[skip : skip + take]]
             return FakeResp(200, {"results": page, "totalResults": len(ids)})
         job_id = int(url.rsplit("/", 1)[1])
@@ -58,6 +63,7 @@ def test_collect_paginates_caches_and_resumes(tmp_path, no_manifest):
     )
     assert summary["unique_job_ids"] == 250
     assert summary["agency_flagged_ids"] == 25
+    assert summary["direct_flagged_ids"] == 225
     assert summary["details_failed"] == 1  # job 13 returns 404
     assert len(list((tmp_path / "jobs").glob("*.json"))) == 249
     assert json.loads((tmp_path / "agency_ids.json").read_text())[:2] == [10, 20]
@@ -79,7 +85,7 @@ def test_max_per_term_caps_pages(tmp_path, no_manifest):
 
 
 def test_retries_on_server_error(tmp_path, monkeypatch):
-    monkeypatch.setattr(rc.ReedClient.get.retry, "wait", lambda *a, **k: 0)
+    monkeypatch.setattr(rc.ReedClient._get_once.retry, "wait", lambda *a, **k: 0)
     sess = FakeSession(fail_first=2)
     client = rc.ReedClient(api_key="k", min_interval=0, session=sess)
     assert rc.fetch_details(client, 5, cache_dir=tmp_path)["jobId"] == 5

@@ -40,6 +40,8 @@ def load(con=None) -> tuple[pd.DataFrame, list[str]]:
     skills = con.execute("SELECT job_id, skill FROM ad_skills").df()
     if own:
         con.close()
+    # in scope = a data / analytics role family (decisions.md D4)
+    ads["in_scope"] = ads["role_family"] != "other"
     ads["sponsor_strict"] = ads["match_method"].isin(STRICT)
     ads["sponsor_flag"] = ads["match_method"].isin(DEFAULT)
     ads["sponsor_lenient"] = ads["match_method"].isin(LENIENT)

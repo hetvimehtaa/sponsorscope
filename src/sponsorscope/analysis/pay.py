@@ -103,7 +103,7 @@ def shap_effects(model, X: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
 def run() -> dict:
     FIG.mkdir(parents=True, exist_ok=True)
     ads, all_skills = load()
-    direct = ads[~ads["is_agency"]]
+    direct = ads[~ads["is_agency"] & ads["in_scope"]]
     pay = direct[direct["salary_disclosed"]].copy()
     disclosure = direct["salary_disclosed"].mean()
     disc_by_sponsor = direct.groupby("sponsor_flag")["salary_disclosed"].mean().to_dict()

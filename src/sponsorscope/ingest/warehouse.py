@@ -43,7 +43,9 @@ def load_ads(con: duckdb.DuckDBPyConnection, cache_dir: Path = REED_CACHE) -> di
         return {"raw_ads": 0}
     agency_path = cache_dir / "agency_ids.json"
     agency_ids = set(json.loads(agency_path.read_text())) if agency_path.exists() else set()
-    clean, dup = clean_ads(raw, agency_ids)
+    direct_path = cache_dir / "direct_ids.json"
+    direct_ids = set(json.loads(direct_path.read_text())) if direct_path.exists() else None
+    clean, dup = clean_ads(raw, agency_ids, direct_ids)
     ads_clean_schema.validate(clean, lazy=True)
 
     keep = [c for c in raw.columns if raw[c].map(lambda v: not isinstance(v, dict | list)).all()]

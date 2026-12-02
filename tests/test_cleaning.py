@@ -69,3 +69,12 @@ def test_clean_ads_dedup_and_schema():
     row5 = clean.set_index("job_id").loc[5]
     assert row5["is_agency"]
     assert "jo@example.com" not in row5["description"] and "[PHONE]" in row5["description"]
+
+
+def test_poster_type_with_direct_ids():
+    from sponsorscope.ingest.cleaning import poster_type
+
+    assert poster_type("Acme", 1, {2}, {1}) == ("direct", "reed_api_filter")
+    assert poster_type("Acme", 2, {2}, {1}) == ("agency", "reed_api_filter")
+    assert poster_type("Acme", 3, {2}, {1}) == ("unknown", "none")
+    assert poster_type("Acme Recruitment", 1, set(), {1}) == ("agency", "name_pattern")

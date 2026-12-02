@@ -54,6 +54,13 @@ class RetryableHTTPError(Exception):
     pass
 
 
+class HourlyLimitExceeded(Exception):
+    """Reed answers HTTP 403 'exceeded your per-hour request limit' when throttled."""
+
+
+HOURLY_LIMIT_SLEEP = 600  # seconds to wait before retrying after the hourly limit
+
+
 def _is_retryable(exc: BaseException) -> bool:
     return isinstance(exc, RetryableHTTPError | requests.ConnectionError | requests.Timeout)
 
@@ -96,6 +103,8 @@ class ReedClient:
         self.calls_made += 1
         if resp.status_code == 429 or resp.status_code >= 500:
             raise RetryableHTTPError(f"HTTP {resp.status_code} for {path}")
+        if resp.status_code == 403 and "per-hour request limit" in resp.text:
+            raise HourlyLimitExceeded()
         if resp.status_code == 401:
             raise RuntimeError("Reed API rejected the key (HTTP 401). Check REED_API_KEY in .env")
         resp.raise_for_status()
@@ -147,6 +156,7 @@ def collect(
     terms: list[str] | None = None,
     cache_dir: Path = REED_CACHE,
     client: ReedClient | None = None,
+    sleep_on_limit: float = HOURLY_LIMIT_SLEEP,
 ) -> dict:
     client = client or ReedClient(api_key=get_secret("REED_API_KEY"))
     terms = terms or SEARCH_TERMS
@@ -169,15 +179,27 @@ def collect(
     (cache_dir / "agency_ids.json").write_text(json.dumps(sorted(agency_ids)))
 
     failed: list[int] = []
-    for i, job_id in enumerate(sorted(job_ids), 1):
-        try:
-            fetch_details(client, job_id, cache_dir=cache_dir)
-        except requests.HTTPError as exc:  # e.g. ad expired between search and details
-            failed.append(job_id)
-            status = exc.response.status_code if exc.response is not None else exc
-            print(f"[details] {job_id}: {status}")
+    # direct-employer ads first: they form the main analysis population
+    ordered = sorted(job_ids, key=lambda j: (j in agency_ids, j))
+    for i, job_id in enumerate(ordered, 1):
+        while True:
+            try:
+                fetch_details(client, job_id, cache_dir=cache_dir)
+                break
+            except HourlyLimitExceeded:
+                print(
+                    f"[details] hourly limit reached at {i}/{len(ordered)}; "
+                    f"sleeping {sleep_on_limit}s",
+                    flush=True,
+                )
+                time.sleep(sleep_on_limit)
+            except requests.HTTPError as exc:  # e.g. ad expired between search and details
+                failed.append(job_id)
+                status = exc.response.status_code if exc.response is not None else exc
+                print(f"[details] {job_id}: {status}")
+                break
         if i % 250 == 0:
-            print(f"[details] {i}/{len(job_ids)}")
+            print(f"[details] {i}/{len(job_ids)}", flush=True)
 
     finished = datetime.now(UTC).isoformat(timespec="seconds")
     summary = {

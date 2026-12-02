@@ -11,6 +11,7 @@ from tests.conftest import synthetic_reed_job
 class FakeResp:
     def __init__(self, status, payload):
         self.status_code, self._payload = status, payload
+        self.text = ""
 
     def json(self):
         return self._payload
@@ -105,3 +106,23 @@ def test_search_terms_cover_brief():
         "technology analyst",
     ]:
         assert t in terms
+
+
+def test_waits_and_resumes_after_hourly_limit(tmp_path, no_manifest):
+    class Limited(FakeSession):
+        def __init__(self):
+            super().__init__(total=3)
+            self.limited = 2
+
+        def get(self, url, params=None, timeout=None):
+            if "/jobs/" in url and self.limited > 0:
+                self.limited -= 1
+                self.calls.append((url, {}))
+                resp = FakeResp(403, {})
+                resp.text = '{"message":"You have exceeded your per-hour request limit"}'
+                return resp
+            return super().get(url, params, timeout)
+
+    client = rc.ReedClient(api_key="k", min_interval=0, session=Limited())
+    s = rc.collect(terms=["t"], cache_dir=tmp_path, client=client, sleep_on_limit=0)
+    assert s["details_failed"] == 0 and len(list((tmp_path / "jobs").glob("*.json"))) == 3

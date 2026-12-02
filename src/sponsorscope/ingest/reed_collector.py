@@ -44,7 +44,10 @@ ROLES = [
     "technology analyst",
 ]
 LEVELS = ["graduate", "junior", "entry level"]
-SEARCH_TERMS = [f"{level} {role}" for level in LEVELS for role in ROLES]
+LEVEL_TERMS = [f"{level} {role}" for level in LEVELS for role in ROLES]
+# Plain role terms widen the sample; seniority is derived from the job title during cleaning
+# (decision 2026-12-02, see docs/decisions.md).
+SEARCH_TERMS = LEVEL_TERMS + ROLES
 
 
 class RetryableHTTPError(Exception):

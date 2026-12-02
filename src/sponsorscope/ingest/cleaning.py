@@ -10,6 +10,7 @@ import re
 import pandas as pd
 
 from sponsorscope.guardrails.pii import redact
+from sponsorscope.ingest.titles import role_family, seniority
 
 SALARY_MIN_PLAUSIBLE = 10_000  # GBP per year
 SALARY_MAX_PLAUSIBLE = 300_000
@@ -120,6 +121,8 @@ def clean_ads(raw: pd.DataFrame, api_agency_ids: set[int]) -> tuple[pd.DataFrame
                 "employer_id": r.get("employerId"),
                 "employer_name": (r.get("employerName") or "").strip(),
                 "job_title": (r.get("jobTitle") or "").strip(),
+                "seniority": seniority(r.get("jobTitle")),
+                "role_family": role_family(r.get("jobTitle")),
                 "location": (r.get("locationName") or "").strip(),
                 "date_posted": pd.to_datetime(r.get("datePosted"), dayfirst=True, errors="coerce"),
                 "expiration_date": pd.to_datetime(

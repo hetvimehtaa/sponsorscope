@@ -27,7 +27,7 @@ from sponsorscope.config import CACHE, has_secret
 
 LLM_CACHE = CACHE / "llm"
 SKIP_NOTE = "not run: no LLM key"
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 class LLMUnavailable(RuntimeError):

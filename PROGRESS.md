@@ -98,3 +98,15 @@ Running log for SponsorScope. Each number below comes from a command that was ac
 1. Add `.env` with `REED_API_KEY` (and optionally `GEMINI_API_KEY`).
 2. Run `make preflight`, `make collect`, `make warehouse`, `make quality` and `make check-phase1`. Record the real counts here.
 3. Phase 2: close the brand vs legal-entity gap, tune the thresholds on real ads, build the silver sample and the gold sheet.
+
+## 2026-12-02 18:42 UTC: Stopped before collection (Mac shutting down)
+
+- `.env` exists. REED_API_KEY and GEMINI_API_KEY are both set (`make preflight`; values not printed).
+- The Reed key works: an authenticated `/search` call returned HTTP 200.
+- **The collection has not started.** `make collect` was never run, so `data/cache/reed/` is empty and nothing needs cleaning up.
+- Before collecting, I checked Reed's result counts for each term (`resultsToTake=1`, 38 calls, not cached):
+  - Several graduate, junior and entry-level terms return very few ads: "graduate data analyst" 41, "graduate machine learning engineer" 3, "graduate fintech analyst" 0, "entry level fintech analyst" 0.
+  - The plain role terms return far more: "data analyst" 2,226, "business analyst" 2,873, "analyst" 3,844, "data scientist" 5,523, "technology analyst" 2,968.
+  - Reed's `graduate=true` filter returns 253 for "data analyst" and 329 for "analyst".
+  - **Decision pending:** keep the 27 level-prefixed terms, which reach the 3,000-ad target only through the junior and entry-level variants. The alternative is to add the plain role terms and derive seniority from the job title in cleaning. I recommend the alternative: it gives a larger sample and an explicit seniority control for Phase 5.
+- **To resume:** `cd ~/Documents/sponsorscope && make collect && make warehouse quality check-phase1`. The collector is resumable, so an interrupted run continues from the cache.

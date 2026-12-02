@@ -16,3 +16,8 @@ mlruns/
 .ipynb_checkpoints/
 .DS_Store
 *.egg-info/
+
+# Human-validation sheets that contain ad text stay local
+docs/human_validation/skills_gold.csv
+docs/human_validation/retrieval_gold.csv
+docs/human_validation/judge_gold.csv

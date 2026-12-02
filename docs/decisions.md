@@ -24,3 +24,7 @@
 - Every LLM step goes through `src/sponsorscope/llm.py`. When no GEMINI_API_KEY is set, those steps are skipped and logged as "not run: no LLM key", never faked.
 - The default model is `gemini-3.5-flash-lite`. The first default, `gemini-2.5-flash`, returned HTTP 404 ("no longer available to new users"). The model can be overridden with `GEMINI_MODEL`.
 - Temperature is 0, and every response is cached on disk.
+
+## D3 (2026-12-02): LightGBM on macOS without Homebrew libomp
+
+The LightGBM 4.7.0 macOS wheel loads `@rpath/libomp.dylib`, and Homebrew's libomp is not installed. Installing it would change the system outside this project, so I didn't. `make pay` instead sets `DYLD_LIBRARY_PATH` to the libomp copy that scikit-learn bundles inside `.venv`, and LightGBM loaded and trained correctly that way. This applies only to the pay target, so that two OpenMP runtimes (torch and scikit-learn) are never loaded into the same process.

@@ -9,3 +9,20 @@ python-dotenv==1.2.4
 pydantic==2.14.4
 tenacity==9.1.4
 google-genai==3.6.1
+# Phases 3-10
+numpy==2.4.6
+sentence-transformers==6.3.0
+torch==2.15.0
+transformers==5.25.1
+scikit-learn==1.9.1
+statsmodels==0.15.0
+lightgbm==4.7.0
+shap==0.51.0
+mlflow==3.18.0
+rank-bm25==0.2.2
+faiss-cpu==1.16.0
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+streamlit==1.68.0
+matplotlib==3.11.2

@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: match setup lint format test run revalidate preflight collect warehouse quality register check-phase0 check-phase1 check-phase2 check-phase3
+.PHONY: match skills compare pay setup lint format test run revalidate preflight collect warehouse quality register check-phase0 check-phase1 check-phase2 check-phase3
 
 setup:
 	test -d .venv || /opt/homebrew/bin/python3.11 -m venv .venv
@@ -48,8 +48,24 @@ check-phase1:
 match:
 	$(PY) -m sponsorscope.matching.pipeline
 
+skills:
+	$(PY) -m sponsorscope.skills.pipeline
+
+compare:
+	$(PY) -m sponsorscope.analysis.skills_compare
+
+# LightGBM's macOS wheel needs libomp; use the copy bundled in the venv (decisions.md D3)
+pay:
+	DYLD_LIBRARY_PATH=$(CURDIR)/.venv/lib/python3.11/site-packages/sklearn/.dylibs $(PY) -m sponsorscope.analysis.pay
+
 check-phase2:
 	.venv/bin/pytest tests/test_matching.py && test -f docs/match_report.md && test -f docs/human_validation/employer_match_gold.csv
 
 check-phase3:
-	.venv/bin/pytest tests/test_skills_regex.py
+	.venv/bin/pytest tests/test_skills_regex.py tests/test_skills_eval.py && test -f docs/skills_evaluation.md
+
+check-phase4:
+	test -f docs/skills_findings.md && test -f docs/figures/skills_prevalence_entry.png
+
+check-phase5:
+	test -f docs/pay_findings.md && test -f docs/figures/pay_skill_premia.png

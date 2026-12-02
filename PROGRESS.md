@@ -110,3 +110,11 @@ Running log for SponsorScope. Each number below comes from a command that was ac
   - Reed's `graduate=true` filter returns 253 for "data analyst" and 329 for "analyst".
   - **Decision pending:** keep the 27 level-prefixed terms, which reach the 3,000-ad target only through the junior and entry-level variants. The alternative is to add the plain role terms and derive seniority from the job title in cleaning. I recommend the alternative: it gives a larger sample and an explicit seniority control for Phase 5.
 - **To resume:** `cd ~/Documents/sponsorscope && make collect && make warehouse quality check-phase1`. The collector is resumable, so an interrupted run continues from the cache.
+
+## 2026-12-02 20:50 to 21:34 UTC: First collection run (partial)
+
+- `make collect` with 36 terms (D1), capped at 1,000 results per term:
+  - 15,981 search hits and **4,927 unique job IDs**.
+  - Reed's agency filter tagged 3,927 IDs as posted by recruitment agencies.
+- Details fetched: **1,696**. The other **3,231 failed with HTTP 403**: "You have exceeded your per-hour request limit". The limit was reached after roughly 2,000 calls in the hour (search plus details).
+- **Fix:** the collector now recognises this 403, sleeps 10 minutes and retries the same ad, so nothing else fails in the meantime. It also fetches direct-employer ads before agency ads, because direct ads form the main analysis. A unit test covers this. The run resumes from the cache.

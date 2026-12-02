@@ -14,13 +14,14 @@ import pandas as pd
 from sponsorscope.config import DB_PATH, DOCS
 from sponsorscope.evaluation.metrics import stratified_sample
 from sponsorscope.ingest.warehouse import connect
-from sponsorscope.llm import SKIP_NOTE, LLMClient, LLMUnavailable
+from sponsorscope.llm import SKIP_NOTE, LLMClient, LLMUnavailable, first_available
 from sponsorscope.skills import embedding_extractor as emb
 from sponsorscope.skills import llm_extractor, regex_extractor
 from sponsorscope.skills.taxonomy import TAXONOMY
 
 SILVER_N = 100
-SILVER_MODEL = "gemini-3.5-flash"
+# Preferred silver annotator first; fallback is a different model from the extractor.
+SILVER_MODELS = ["gemini-3.5-flash", "gemini-3.1-flash-lite"]
 GOLD_SHEET = DOCS / "human_validation" / "skills_gold.csv"
 REPORT = DOCS / "skills_evaluation.md"
 LLM_MARGIN = 0.05  # LLM must beat regex F1 by this much to be chosen (shared-model bias)
@@ -88,7 +89,7 @@ def main() -> None:
     records = silver_ads.to_dict("records")
     ids = silver_ads["job_id"].tolist()
 
-    silver_client = LLMClient(model=SILVER_MODEL)
+    silver_client = first_available(SILVER_MODELS)
     extract_client = LLMClient()
     try:
         silver = llm_extractor.silver_annotate(records, silver_client)
@@ -182,7 +183,8 @@ def main() -> None:
         f"- Taxonomy: {len(TAXONOMY)} groups, "
         f"{sum(len(v) for v in TAXONOMY.values())} skills (`src/sponsorscope/skills/taxonomy.py`).",
         f"- Silver reference set: {len(ids)} ads, stratified by role family (seed 42), "
-        f"annotated by `{SILVER_MODEL}`. Each skill needs a verbatim quote, and quotes not found "
+        f"annotated by `{silver_client.model}`. Each skill needs a verbatim quote, and quotes "
+        "not found "
         "in the ad are dropped. **All metrics below are silver-label estimates.**",
         f"- Extractors: regex; LLM (`{extract_client.model}`, batch of 8 ads); embedding "
         f"(`{emb.MODEL_NAME}`, max segment cosine; threshold chosen by 5-fold CV, "

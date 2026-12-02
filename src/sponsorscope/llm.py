@@ -22,12 +22,29 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import BaseModel
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from sponsorscope.config import CACHE, has_secret
 
 LLM_CACHE = CACHE / "llm"
 SKIP_NOTE = "not run: no LLM key"
 DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+
+def _transient(exc: BaseException) -> bool:
+    """Rate limits and overload (429, 500, 503) are retried; other errors are raised."""
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    return code in (429, 500, 502, 503, 504)
+
+
+@retry(
+    retry=retry_if_exception(_transient),
+    wait=wait_exponential(multiplier=4, min=5, max=120),
+    stop=stop_after_attempt(8),
+    reraise=True,
+)
+def _call_with_retry(backend, prompt, model, schema):
+    return backend(prompt, model, schema)
 
 
 class LLMUnavailable(RuntimeError):
@@ -109,7 +126,7 @@ class LLMClient:
                 time.sleep(wait)
             self._last = time.monotonic()
             t0 = time.perf_counter()
-            text, usage = self.backend(prompt, self.model, schema)
+            text, usage = _call_with_retry(self.backend, prompt, self.model, schema)
             latency = time.perf_counter() - t0
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"text": text}))
@@ -130,3 +147,25 @@ def usage_summary(cache_dir: Path = LLM_CACHE) -> dict:
         "input_tokens": sum(r.get("input_tokens", 0) for r in rows),
         "output_tokens": sum(r.get("output_tokens", 0) for r in rows),
     }
+
+
+class _Ping(BaseModel):
+    ok: bool
+
+
+def first_available(models: list[str], attempts: int = 3) -> LLMClient:
+    """Return a client for the first model that answers a tiny probe (for overloaded models).
+    Falls back to the last model without probing; provider 'none' is returned unchanged."""
+    for m in models[:-1]:
+        c = LLMClient(model=m)
+        if not c.available:
+            return c
+        for _ in range(attempts):
+            try:
+                c.backend("Return JSON with ok=true.", m, _Ping)
+                return c
+            except Exception as exc:  # noqa: BLE001
+                if not _transient(exc):
+                    break
+                time.sleep(10)
+    return LLMClient(model=models[-1])

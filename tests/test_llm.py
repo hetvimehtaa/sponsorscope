@@ -38,3 +38,21 @@ def test_cache_and_usage(tmp_path):
     assert c.generate("adjudicate", "p1", Verdict).same_entity is True
     assert len(calls) == 1
     assert llm.usage_summary(tmp_path) == {"calls": 1, "input_tokens": 10, "output_tokens": 3}
+
+
+def test_transient_errors_retried(tmp_path, monkeypatch):
+    monkeypatch.setattr(llm._call_with_retry.retry, "wait", lambda *a, **k: 0)
+
+    class Busy(Exception):
+        code = 503
+
+    state = {"n": 0}
+
+    def flaky(prompt, model, schema):
+        state["n"] += 1
+        if state["n"] < 3:
+            raise Busy()
+        return "ok", {"input_tokens": 1, "output_tokens": 1}
+
+    c = llm.LLMClient(provider="fake", cache_dir=tmp_path, min_interval=0, backend=flaky)
+    assert c.generate("t", "p") == "ok" and state["n"] == 3

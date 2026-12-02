@@ -11,7 +11,7 @@ jobs:
           cache: pip
       - name: Install
         run: |
-          pip install -r requirements-dev.txt
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-dev.txt
           pip install -e . --no-deps
       - name: Lint
         run: |

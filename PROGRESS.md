@@ -118,3 +118,44 @@ Running log for SponsorScope. Each number below comes from a command that was ac
   - Reed's agency filter tagged 3,927 IDs as posted by recruitment agencies.
 - Details fetched: **1,696**. The other **3,231 failed with HTTP 403**: "You have exceeded your per-hour request limit". The limit was reached after roughly 2,000 calls in the hour (search plus details).
 - **Fix:** the collector now recognises this 403, sleeps 10 minutes and retries the same ad, so nothing else fails in the meantime. It also fetches direct-employer ads before agency ads, because direct ads form the main analysis. A unit test covers this. The run resumes from the cache.
+
+## 2026-12-03: Phase 1 complete (status: PASS)
+
+- **Collection.** Three resumable runs between 2026-12-02 20:50 and 2026-12-03 02:22 UTC, slowed by Reed's hourly request limit:
+  - 36 terms × 3 passes (all, agency-only, direct-only), capped at 1,000 per pass.
+  - 17,275 search hits and **5,894 unique job IDs**. Every ad's details were fetched, with 0 failures in the final run.
+- **Warehouse** (`make warehouse`):
+  - One empty record was dropped (the ad was withdrawn before its details were fetched).
+  - 573 content duplicates were removed, leaving **5,320 clean ads**.
+  - pandera validation caught empty titles (fixed by dropping empty records) and NaN fields (cleaning is now NaN-safe).
+- **Quality** (`docs/data_quality.md`):
+  - Salary disclosure 63.5%. Disclosed midpoint: P10 £30,000, median £36,500, P90 £77,500.
+  - Who posted the ad: agency 3,747 (2,850 from Reed's filter, 897 from the name pattern), direct 1,540, unknown 33.
+  - One agency, ITOL Recruit, accounts for 855 ads.
+- `make check-phase1`: **PASS** (5,320 rows, above the 3,000 target).
+
+## 2026-12-03: Phase 2, entity resolution (status: PASS, silver)
+
+- `python -m sponsorscope.matching.pipeline` matched **2,003** distinct employer-location pairs:
+  - 281 exact, 3 fuzzy, 107 in the review band, 1,612 with no match.
+  - Gemini (`gemini-3.5-flash-lite`) adjudicated the review band: 40 accepted, 67 rejected.
+- **Ads flagged as licensed sponsors:**
+  - 1,219 of 5,320 overall (22.9%).
+  - 1,008 of 1,540 direct-employer ads (65.5%).
+- **Accuracy** on a stratified silver sample of 101 pairs, weighted back to all pairs (silver-label estimates):
+  - Precision 84.8% (95% CI 70.3% to 95.5%).
+  - Recall 66.0% (95% CI 50.0% to 88.8%).
+  - The llm_accept stratum agrees with silver only 55% of the time. Examples: Randstad Technologies matched to Randstad UK Holding, and Isio to Isio Group.
+  - Known false positive: franchise "t/a" names (Costa Coffee matched to a franchisee).
+- **Outputs:** gold sheet `docs/human_validation/employer_match_gold.csv` (employer names only, no ad text); `make revalidate` reads it.
+- `make check-phase2`: **PASS**.
+- **LLM use so far:** 13 calls, 28,053 input tokens, 5,377 output tokens (all on Gemini flash-lite). No billed cost has been confirmed.
+
+## 2026-12-03: Sample-size problem found (decision needed)
+
+- **Data and analytics roles:**
+  - Direct-employer ads: 694. Non-senior: 433. Entry-level by title: **14**. Entry-level counting description signals as well: about 38.
+  - Direct ads that disclose a salary: **65**.
+- **Concentration:** eFinancialCareers (227 ads, a job board that reposts other employers' ads) and Capgemini (221) together make up 65% of direct data/analytics ads.
+- **Agency ads** in data/analytics roles: 2,346, of which 1,903 disclose a salary. They cannot carry a sponsor flag, because they name the agency rather than the hiring client.
+- **Consequence:** the planned main population (entry-level direct ads) is too small for the skills comparison, and direct ads alone are too small for the pay analysis.

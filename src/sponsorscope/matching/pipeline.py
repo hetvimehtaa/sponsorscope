@@ -106,6 +106,10 @@ def write_gold_sheet(sample: pd.DataFrame) -> None:
     out.to_csv(GOLD_SHEET, index=False)
 
 
+def _org(x) -> str:
+    return x if isinstance(x, str) and x else "no match"
+
+
 def _agree(g: pd.DataFrame) -> float:
     return (g["pred_is_sponsor"] == g["silver_is_sponsor"]).mean()
 
@@ -113,8 +117,8 @@ def _agree(g: pd.DataFrame) -> float:
 def _disagreements(sample: pd.DataFrame, n: int = 12) -> list[str]:
     bad = sample[sample["pred_is_sponsor"] != sample["silver_is_sponsor"]].head(n)
     return [
-        f"- '{r.employer_name}' ({r.location}): matcher -> {r.matched_org or 'no match'} "
-        f"[{r.match_method}, {r.match_score:.0f}]; silver -> {r.silver_org or 'no match'}"
+        f"- '{r.employer_name}' ({r.location}): matcher -> {_org(r.matched_org)} "
+        f"[{r.match_method}, {r.match_score:.0f}]; silver -> {_org(r.silver_org)}"
         for r in bad.itertuples()
     ]
 
@@ -206,7 +210,7 @@ def write_report(
             "### Examples where the matcher and the silver label agree",
             "",
             *[
-                f"- '{r.employer_name}' ({r.location}) -> {r.matched_org or 'no match'} "
+                f"- '{r.employer_name}' ({r.location}) -> {_org(r.matched_org)} "
                 f"[{r.match_method}, {r.match_score:.0f}]"
                 for r in sample[sample["pred_is_sponsor"] == sample["silver_is_sponsor"]]
                 .groupby("match_method")

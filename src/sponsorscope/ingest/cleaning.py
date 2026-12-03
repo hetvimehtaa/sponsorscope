@@ -21,6 +21,9 @@ AGENCY_NAME_PATTERN = re.compile(
     r"search (?:and|&) selection|personnel|employment agency|appointments|headhunt\w*)\b"
 )
 
+# Job boards that repost other employers' ads under their own name (decision D5)
+JOB_BOARDS = {"efinancialcareers"}
+
 TAG = re.compile(r"<[^>]+>")
 WS = re.compile(r"\s+")
 
@@ -87,6 +90,8 @@ def poster_type(
     Reed's search filters are authoritative. With direct IDs available, an ad in neither
     filtered list is 'unknown' (its term hit the result cap) unless the name looks like an agency.
     """
+    if employer_name and employer_name.strip().lower() in JOB_BOARDS:
+        return "agency", "job_board"
     if job_id in api_agency_ids:
         return "agency", "reed_api_filter"
     if api_direct_ids is not None and job_id in api_direct_ids:

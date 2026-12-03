@@ -34,3 +34,14 @@ The LightGBM 4.7.0 macOS wheel loads `@rpath/libomp.dylib`, and Homebrew's libom
 Reed's keyword search matches the whole ad text, so terms like "junior analyst" also return out-of-scope jobs. A sample of ads with role_family "other" included trainee network engineers, sales executives and field service engineers. The analyses (Phases 4 to 7) and the retrieval index therefore keep only ads whose title falls in a data or analytics role family: data_scientist, ml_ai_engineer, business_analyst, data_analyst, consulting, finance_fintech, technology_analyst and other_analyst.
 
 Ingestion, cleaning and matching still run on all ads, and data_quality.md reports every ad collected. Job titles and employer names are HTML-unescaped during cleaning (for example `&amp;` becomes `&`).
+
+## D5 (2026-12-03): Reframe the main analysis around direct employers (option A)
+
+**Context.** After Phase 2, only 694 direct-employer ads were in data or analytics roles. Only 14 of them were entry level by title, and only 65 disclosed a salary. Two names accounted for 65% of them: eFinancialCareers, which is a job board, and Capgemini.
+
+**Decision (option A).** Chosen because it is reversible: options B and C remain open if needed.
+1. **More direct-employer ads.** I run 24 extra searches restricted to direct employers (`DIRECT_TERMS` in the collector): data, analytics, BI, insight, reporting, MI, product, marketing, commercial, pricing, risk, research, operations and financial analyst, plus SQL, Power BI, Python, graduate scheme and graduate programme. Each is capped at 1,000 results.
+2. **Job boards are agencies.** eFinancialCareers reposts other firms' ads under its own name, so its ads are classed as agency (`JOB_BOARDS` in cleaning).
+3. **Main population.** Non-senior ads (entry or mid) from direct employers in data and analytics roles, with seniority as a control. Ads that are entry level by title are reported as a subgroup with their real n. Senior ads are a comparison group.
+4. **Skill-pay question.** "Which skills are associated with higher pay" uses every data or analytics ad that discloses a salary, agency ads included, controlling for poster type. This does not need the sponsor flag.
+5. **Sponsor pay comparison.** Uses direct-employer ads only, with honest, wide intervals.

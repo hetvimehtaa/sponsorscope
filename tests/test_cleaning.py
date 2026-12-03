@@ -85,3 +85,9 @@ def test_missing_fields_become_none():
     clean, _ = clean_ads(raw, set())
     row = clean.set_index("job_id").loc[2]
     assert row["description"] == "" and not row["salary_disclosed"]
+
+
+def test_job_board_is_agency():
+    from sponsorscope.ingest.cleaning import poster_type
+
+    assert poster_type("eFinancialCareers", 1, set(), {1}) == ("agency", "job_board")

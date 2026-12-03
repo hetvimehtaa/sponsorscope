@@ -48,6 +48,34 @@ LEVEL_TERMS = [f"{level} {role}" for level in LEVELS for role in ROLES]
 # Plain role terms widen the sample; seniority is derived from the job title during cleaning
 # (decision 2026-12-02, see docs/decisions.md).
 SEARCH_TERMS = LEVEL_TERMS + ROLES
+# Extra direct-employer-only terms (decision D5): widen the direct-employer sample, which is the
+# population that can carry a sponsor flag. Only the postedByDirectEmployer pass is run for these.
+DIRECT_TERMS = [
+    "data",
+    "analytics",
+    "data science",
+    "machine learning",
+    "insight analyst",
+    "insights analyst",
+    "BI analyst",
+    "business intelligence analyst",
+    "reporting analyst",
+    "MI analyst",
+    "data engineer",
+    "product analyst",
+    "marketing analyst",
+    "commercial analyst",
+    "pricing analyst",
+    "risk analyst",
+    "research analyst",
+    "operations analyst",
+    "financial analyst",
+    "SQL",
+    "Power BI",
+    "Python",
+    "graduate scheme",
+    "graduate programme",
+]
 
 
 class RetryableHTTPError(Exception):
@@ -171,12 +199,15 @@ def fetch_details(client: ReedClient, job_id: int, cache_dir: Path = REED_CACHE)
 def collect(
     max_per_term: int = 1000,
     terms: list[str] | None = None,
+    direct_terms: list[str] | None = None,
     cache_dir: Path = REED_CACHE,
     client: ReedClient | None = None,
     sleep_on_limit: float = HOURLY_LIMIT_SLEEP,
 ) -> dict:
     client = client or ReedClient(api_key=get_secret("REED_API_KEY"))
-    terms = terms or SEARCH_TERMS
+    if terms is None:
+        terms, direct_terms = SEARCH_TERMS, DIRECT_TERMS if direct_terms is None else direct_terms
+    direct_terms = direct_terms or []
     started = datetime.now(UTC).isoformat(timespec="seconds")
     job_ids: set[int] = set()
     agency_ids: set[int] = set()
@@ -200,6 +231,15 @@ def collect(
                 hits.append({"term": term, "jobId": row["jobId"]})
                 n += 1
         print(f"[search] {term!r}: {n} hits, {len(job_ids)} unique so far")
+
+    for term in direct_terms:
+        n = 0
+        for row in search_pages(client, term, max_per_term, "direct", cache_dir=cache_dir):
+            direct_ids.add(row["jobId"])
+            hits.append({"term": term, "jobId": row["jobId"]})
+            job_ids.add(row["jobId"])
+            n += 1
+        print(f"[search direct-only] {term!r}: {n} hits, {len(job_ids)} unique so far", flush=True)
 
     (cache_dir / "search_hits.json").write_text(json.dumps(hits))
     (cache_dir / "agency_ids.json").write_text(json.dumps(sorted(agency_ids)))
@@ -237,6 +277,7 @@ def collect(
         [
             f"Collection run: {started} to {finished}",
             f"Search terms ({len(terms)}): " + "; ".join(terms),
+            f"Direct-employer-only terms ({len(direct_terms)}): " + "; ".join(direct_terms),
             f"Max results per term: {max_per_term}",
             f"Search hits: {len(hits):,}; unique job IDs: {len(job_ids):,}",
             f"Detail fetch failures: {len(failed):,}",

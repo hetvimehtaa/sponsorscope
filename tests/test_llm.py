@@ -41,7 +41,7 @@ def test_cache_and_usage(tmp_path):
 
 
 def test_transient_errors_retried(tmp_path, monkeypatch):
-    monkeypatch.setattr(llm._call_with_retry.retry, "wait", lambda *a, **k: 0)
+    monkeypatch.setattr(llm, "_WAIT", lambda *a, **k: 0)
 
     class Busy(Exception):
         code = 503
@@ -68,3 +68,23 @@ def test_transient_connection_errors():
     assert _transient(RemoteProtocolError("Server disconnected"))
     assert _transient(ConnectionResetError())
     assert not _transient(ValueError("bad schema"))
+
+
+def test_daily_quota_not_retried_and_raises_quota(tmp_path):
+    """Synthetic exception only (unit test)."""
+    import pytest
+
+    from sponsorscope.llm import LLMClient, LLMQuotaExhausted, _transient
+
+    class ClientError(Exception):
+        code = 429
+
+    err = ClientError("429 RESOURCE_EXHAUSTED quotaId GenerateRequestsPerDayPerProjectPerModel")
+    assert not _transient(err)
+
+    def backend(prompt, model, schema):
+        raise err
+
+    client = LLMClient(provider="gemini", cache_dir=tmp_path, min_interval=0, backend=backend)
+    with pytest.raises(LLMQuotaExhausted):
+        client.generate("t", "p")

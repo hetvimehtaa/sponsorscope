@@ -159,3 +159,111 @@ Running log for SponsorScope. Each number below comes from a command that was ac
 - **Concentration:** eFinancialCareers (227 ads, a job board that reposts other employers' ads) and Capgemini (221) together make up 65% of direct data/analytics ads.
 - **Agency ads** in data/analytics roles: 2,346, of which 1,903 disclose a salary. They cannot carry a sponsor flag, because they name the agency rather than the hiring client.
 - **Consequence:** the planned main population (entry-level direct ads) is too small for the skills comparison, and direct ads alone are too small for the pay analysis.
+
+## 2026-12-03: Option A applied (decision D5)
+
+- I collected more ads using 24 extra search terms run with the direct-employer filter.
+  eFinancialCareers now counts as an agency, as a job board that reposts other employers' ads.
+- **Final collection:** 7,443 unique job IDs and 6,794 clean ads, after dropping 1 empty record
+  and 648 content duplicates. 0 fetch failures.
+- **Data and analytics scope:**
+  - 3,367 ads in total.
+  - 622 from direct employers, of which 354 are non-senior; this is the main population.
+  - 11 direct ads are entry level by job title.
+- **Phase 2 rerun** on 2,578 employer-location pairs:
+  - Precision 84.0% (95% CI 70.5% to 93.8%), silver.
+  - Recall is uncertain: the conservative lower bound is about 78%.
+- `make check-phase1` and `make check-phase2`: PASS.
+
+## 2026-12-03: Phases 3 to 9 on the fast path (status: PRELIMINARY, regex skills)
+
+The Gemini free tier set the pace. On 2026-12-03:
+- `gemini-3.5-flash` reached its cap of 20 requests per day.
+- `gemini-3.5-flash-lite` reached its cap of 500 requests per day.
+- `gemini-3.1-flash-lite`, `gemini-3.7-flash` and `gemini-3.8-flash` returned 503 (overloaded).
+
+To get results sooner, I finished the build with the regex skill extractor. A job
+queued for 2026-12-04 08:30 UTC (`scripts/resume_after_quota.sh`, log in
+`data/cache/resume.log`) then:
+1. finishes LLM tagging (88 of 421 batches left);
+2. reruns Phases 3 to 7 with the chosen extractor;
+3. runs the LLM judge.
+
+**Phase 3 (skills):** `make check-phase3` PASS.
+- **Taxonomy:** 7 groups, 55 skills.
+- **Silver set:** 100 ads, annotated by `gemini-3.5-flash-lite` (decision D6). This is the
+  same model as the LLM extractor, so the comparison is biased in the LLM extractor's favour.
+- **Micro-F1 against silver:**
+
+  | extractor | micro-F1 |
+  |---|---:|
+  | LLM | 0.804 |
+  | regex | 0.741 |
+  | embedding | 0.398 (threshold 0.72 by 5-fold CV) |
+
+- The LLM extractor beats regex by more than the required 0.05 margin, so it is the chosen
+  method. The current table was built with regex (`SKILLS_METHOD=regex`) and is flagged
+  preliminary in every report. It holds 18,593 skill mentions.
+
+**Phase 4 (skills by sponsor status, preliminary):** `make check-phase4` PASS.
+- **Main population:** n = 354, 201 from sponsors. 12 of 33 tested skills differ (BH q < 0.05,
+  employer-clustered).
+- **Concentration:** Capgemini posted 123 of the 201 sponsor ads (61%). Without Capgemini, 0 of
+  20 tested skills differ. The sponsor differences are not robust (decision D7).
+
+**Phase 5 (pay, preliminary):** `make check-phase5` PASS.
+- **Sample:** 2,038 in-scope ads with a disclosed salary.
+- **Sponsor effect** (direct ads only, n = 106): +6.1% (95% CI -10.8% to +26.2%, p = 0.50).
+- **Cross-validation** (GroupKFold by employer, log salary):
+
+  | model | R² | MAE |
+  |---|---|---:|
+  | LightGBM | 0.22 ± 0.65 | £9,395 |
+  | OLS | -0.92 ± 2.79 | £10,691 |
+
+- **Largest premia (OLS):** LLMs/GenAI +14.2%, C++/C# +13.9%, MLOps +13.1%, Leadership +12.1%.
+- MLflow now uses a SQLite store (`mlflow.db`), because the file store is in maintenance mode
+  and refuses new runs.
+
+**Phase 6 (retrieval):** `make check-phase6` PASS.
+- **Index:** 11,624 chunks from 3,367 ads (BGE-small, FAISS, BM25 and a cross-encoder).
+- **`make samples`:** 20 questions, all 5 intended refusals refused. Two real lookups were also
+  refused (dbt/Snowflake; Tableau and stakeholder management): their top rerank scores were -1.0
+  and -0.7, under the pre-set threshold of 0.
+- **Fixes:**
+  - The index build segfaulted because torch and faiss each load their own libomp. Fixed with
+    `KMP_DUPLICATE_LIB_OK` and `OMP_NUM_THREADS=1`, set in the Makefile.
+  - The advice and aggregate routing regexes were widened ("should I", "how common").
+
+**Phase 7 (evaluation, silver):** `make check-phase7` PASS.
+- **40-question set:** 88% correct (aggregate 100%, comparison 100%, lookup 90%, unanswerable
+  60%).
+- **Refusals:** precision 100% (6 refusals), recall 60%.
+- **Retrieval:** hybrid + rerank Recall@5 0.97, MRR 0.94.
+- **Threshold sensitivity:** with a threshold of -3, overall accuracy is 82% and refusal recall
+  40%.
+- **LLM judge:** not run (daily quota exhausted).
+
+**Phase 8 (guardrails):** the tests pass.
+- Injection and advice questions are refused in the samples.
+- On a daily-quota error the LLM client now fails fast (`LLMQuotaExhausted`) instead of
+  retrying for minutes, and the assistant falls back to listing cited ads.
+
+**Phase 9 (API):** `make check-phase9` PASS, coverage 71.6%, 100 tests.
+- uvicorn served `/health`, `/ask`, `/skills` and `/pay` locally with real data.
+- The Docker image is still untested.
+
+**Phase 10 (app):** `streamlit run app/main.py` works.
+- I checked all five tabs in a browser: Findings, Skills, Pay, Check the evidence and
+  Evaluation.
+- An evidence question returned 5 cited Reed ads.
+- The app shows a "preliminary" banner.
+
+**Phase 11:** `docs/findings.md` is drafted (preliminary). The README, methodology and resume
+bullets come after the overnight rerun.
+
+**LLM use to date** (from `data/cache/llm/usage.jsonl`; cached calls are not counted):
+- 390 calls, 1,904,971 input tokens and 182,744 output tokens.
+- 333 of the calls were `skills_extract_v1` on `gemini-3.5-flash-lite`.
+- All calls were free tier, so the cost is £0. At list prices the cost would depend on the
+  model; I have not estimated it.

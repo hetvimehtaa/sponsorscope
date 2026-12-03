@@ -3,7 +3,7 @@
 1. Log-salary OLS with employer-clustered SEs: controls for role family, seniority, region,
    contract type, full-time; sponsor_flag; skill dummies.
 2. LightGBM on the same features, with SHAP, compared with the regression.
-3. 5-fold GroupKFold CV by employer for both models; runs tracked in MLflow (./mlruns).
+3. 5-fold GroupKFold CV by employer for both models; runs tracked in MLflow (sqlite: mlflow.db).
 
 LightGBM needs libomp on macOS: the Makefile target sets DYLD_LIBRARY_PATH to the copy bundled
 in the venv (see docs/decisions.md D3).
@@ -27,6 +27,7 @@ import statsmodels.api as sm  # noqa: E402
 from sklearn.model_selection import GroupKFold  # noqa: E402
 
 from sponsorscope.analysis.data import load  # noqa: E402
+from sponsorscope.analysis.status import skills_banner
 from sponsorscope.config import DOCS, PROCESSED, ROOT  # noqa: E402
 
 FIG = DOCS / "figures"
@@ -54,6 +55,11 @@ def fit_ols(X: pd.DataFrame, y: np.ndarray, groups: np.ndarray):
         )
 
 
+def _np(X: pd.DataFrame):
+    """LightGBM rejects feature names with ':' (e.g. 'skill: SQL'); pass arrays, keep X's order."""
+    return X.to_numpy(dtype=float)
+
+
 def lgbm():
     import lightgbm as lgb
 
@@ -78,7 +84,7 @@ def cross_validate(X: pd.DataFrame, y: np.ndarray, groups: np.ndarray, k: int = 
         ols = sm.OLS(y[tr], sm.add_constant(Xtr[keep], has_constant="add")).fit()
         preds = {
             "ols": ols.predict(sm.add_constant(Xte[keep], has_constant="add")),
-            "lgbm": lgbm().fit(Xtr, y[tr]).predict(Xte),
+            "lgbm": lgbm().fit(_np(Xtr), y[tr]).predict(_np(Xte)),
         }
         for m, p in preds.items():
             ss_res = ((y[te] - p) ** 2).sum()
@@ -95,7 +101,7 @@ def cross_validate(X: pd.DataFrame, y: np.ndarray, groups: np.ndarray, k: int = 
 def shap_effects(model, X: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     import shap
 
-    sv = shap.TreeExplainer(model).shap_values(X)
+    sv = shap.TreeExplainer(model).shap_values(_np(X))
     rows = []
     for c in cols:
         j = X.columns.get_loc(c)
@@ -146,7 +152,7 @@ def run() -> dict:
     coef = coef[coef["feature"] != "const"]
 
     cv = cross_validate(X, y, groups)
-    model = lgbm().fit(X, y)
+    model = lgbm().fit(_np(X), y)
     skill_cols = [c for c in X.columns if c.startswith("skill: ")] + ["sponsor_flag"]
     shap_df = shap_effects(model, X, skill_cols)
     table = coef.merge(shap_df, on="feature", how="left")
@@ -178,7 +184,7 @@ def run() -> dict:
     # MLflow tracking
     import mlflow
 
-    mlflow.set_tracking_uri(f"file:{ROOT / 'mlruns'}")
+    mlflow.set_tracking_uri(f"sqlite:///{ROOT / 'mlflow.db'}")
     mlflow.set_experiment("sponsorscope-pay")
     for m in ("ols", "lgbm"):
         with mlflow.start_run(run_name=m):
@@ -222,6 +228,7 @@ def run() -> dict:
     lines = [
         "# Phase 5: Pay, sponsor status and skills",
         "",
+        *skills_banner(),
         f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} by `make pay`.",
         "",
         "## Sample",

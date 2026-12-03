@@ -92,7 +92,7 @@ def _table(name: str) -> pd.DataFrame:
     path = PROCESSED / name
     if not path.exists():
         raise HTTPException(status_code=503, detail=f"{name} not built yet")
-    return pd.read_csv(path)
+    return pd.read_csv(path).drop(columns="Unnamed: 0", errors="ignore")
 
 
 @app.get("/skills")

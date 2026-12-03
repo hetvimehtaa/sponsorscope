@@ -1,3 +1,10 @@
+# torch and faiss each bundle libomp on macOS; without these the index build segfaults (D3).
+export KMP_DUPLICATE_LIB_OK := TRUE
+export OMP_NUM_THREADS := 1
+# LightGBM needs libomp; reuse the copy bundled with scikit-learn (D3). Only for targets that
+# use LightGBM: faiss fails to load against this older libomp.
+LGBM_ENV := DYLD_LIBRARY_PATH=$(CURDIR)/.venv/lib/python3.11/site-packages/sklearn/.dylibs
+
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
@@ -18,7 +25,7 @@ format:
 	.venv/bin/ruff format src tests
 
 test:
-	.venv/bin/pytest
+	$(LGBM_ENV) .venv/bin/pytest
 
 preflight:
 	$(PY) -m sponsorscope.preflight
@@ -56,7 +63,7 @@ compare:
 
 # LightGBM's macOS wheel needs libomp; use the copy bundled in the venv (decisions.md D3)
 pay:
-	DYLD_LIBRARY_PATH=$(CURDIR)/.venv/lib/python3.11/site-packages/sklearn/.dylibs $(PY) -m sponsorscope.analysis.pay
+	$(LGBM_ENV) $(PY) -m sponsorscope.analysis.pay
 
 index:
 	$(PY) -m sponsorscope.retrieval.index
@@ -71,7 +78,7 @@ app:
 	.venv/bin/streamlit run app/main.py
 
 coverage:
-	.venv/bin/pytest --cov=src/sponsorscope --cov-report=term-missing
+	$(LGBM_ENV) .venv/bin/pytest --cov=src/sponsorscope --cov-report=term-missing
 
 check-phase2:
 	.venv/bin/pytest tests/test_matching.py && test -f docs/match_report.md && test -f docs/human_validation/employer_match_gold.csv
@@ -95,4 +102,7 @@ check-phase8:
 	.venv/bin/pytest tests/test_guardrails.py tests/test_pii.py && test -f docs/system_card.md
 
 check-phase9:
-	.venv/bin/pytest --cov=src/sponsorscope --cov-fail-under=70 -q
+	$(LGBM_ENV) .venv/bin/pytest --cov=src/sponsorscope --cov-fail-under=70 -q
+
+samples:
+	$(PY) scripts/sample_questions.py

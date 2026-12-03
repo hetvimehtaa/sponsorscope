@@ -21,3 +21,5 @@ mlruns/
 docs/human_validation/skills_gold.csv
 docs/human_validation/retrieval_gold.csv
 docs/human_validation/judge_gold.csv
+mlflow.db
+mlartifacts/

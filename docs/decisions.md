@@ -60,3 +60,18 @@ a verbatim quote for every skill. Mitigations:
 
 Set `SILVER_MODELS` to rerun with another model when quota allows. Every Gemini call now also has a
 180-second request timeout (`LLM_TIMEOUT_S`), after one run hung on a dropped connection.
+
+## D7. Employer-concentration check in Phase 4 (2026-12-03)
+
+Capgemini posted 61% of the sponsor ads in the main population. Phase 4 now reruns the main
+comparison without the employer that has the most sponsor ads and reports which differences
+survive. With regex skills, none survive. The findings therefore state that the apparent
+sponsor differences mostly describe one employer.
+
+## D8. Fast path with regex skills while quota is exhausted (2026-12-03)
+
+To get results sooner, Phases 3 to 10 were first run with
+`SKILLS_METHOD=regex`. The Phase 3 comparison still selects the LLM extractor. All outputs built
+on regex tags carry a "Preliminary" banner, generated from
+`data/processed/phase3_summary.json`. The 08:30 UTC job reruns everything with the chosen
+method.

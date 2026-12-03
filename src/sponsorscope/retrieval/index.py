@@ -59,8 +59,12 @@ def build() -> dict:
 
     from sponsorscope.analysis.data import load
 
-    ads, _ = load(connect(DB_PATH))
-    ads = ads[ads["in_scope"]]
+    con = connect(DB_PATH)
+    ads, _ = load(con)
+    # descriptions are PII-redacted at cleaning time (guardrails/pii.py)
+    desc = con.execute("SELECT job_id, description FROM ads_clean").df()
+    con.close()
+    ads = ads[ads["in_scope"]].merge(desc, on="job_id", how="left")
     chunks = build_chunks(ads)
     model = SentenceTransformer(EMB_MODEL, device="cpu")
     emb = model.encode(

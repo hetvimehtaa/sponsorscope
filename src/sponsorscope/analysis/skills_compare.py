@@ -26,6 +26,7 @@ from statsmodels.stats.multitest import multipletests  # noqa: E402
 from statsmodels.stats.proportion import confint_proportions_2indep  # noqa: E402
 
 from sponsorscope.analysis.data import load  # noqa: E402
+from sponsorscope.analysis.status import skills_banner
 from sponsorscope.config import DOCS, PROCESSED  # noqa: E402
 from sponsorscope.evaluation.metrics import wilson_ci  # noqa: E402
 
@@ -148,6 +149,11 @@ def run() -> dict:
     cmp_agency = compare(agency, skills)
     cmp_entry = compare(entry, skills)
     robust = {f: compare(main, skills, f) for f in ["sponsor_strict", "sponsor_lenient"]}
+    # concentration: the employer with the most sponsor ads in the main population
+    sp_emp = main.loc[main["sponsor_flag"], "employer_name"].str.lower().value_counts()
+    top_emp, top_n = (sp_emp.index[0], int(sp_emp.iloc[0])) if len(sp_emp) else (None, 0)
+    main_ex = main[main["employer_name"].str.lower() != top_emp] if top_emp else main
+    cmp_ex = compare(main_ex, skills)
 
     bar_plot(
         prev_main,
@@ -175,6 +181,7 @@ def run() -> dict:
         "compare_all_direct": cmp_all,
         "compare_agency": cmp_agency,
         **{f"compare_main_{k}": v for k, v in robust.items()},
+        "compare_main_excl_top_employer": cmp_ex,
     }.items():
         t.to_csv(PROCESSED / f"phase4_{name}.csv")
 
@@ -211,6 +218,7 @@ def run() -> dict:
     lines = [
         "# Phase 4: Do sponsors ask for different skills?",
         "",
+        *skills_banner(),
         f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} by "
         "`python -m sponsorscope.analysis.skills_compare`. Tables are in "
         "data/processed/phase4_*.csv (local), and figures in docs/figures/.",
@@ -294,6 +302,38 @@ def run() -> dict:
                 f"{r.sponsor_strict_diff * 100:+.1f} pp ({r.sponsor_strict_q:.3f}) | "
                 f"{r.sponsor_lenient_diff * 100:+.1f} pp ({r.sponsor_lenient_q:.3f}) |"
             )
+    n_sp = int(main["sponsor_flag"].sum())
+    lines += [
+        "",
+        "## Employer concentration",
+        "",
+        f"The largest sponsor employer in the main population ({top_emp}) posted {top_n} of the "
+        f"{n_sp} sponsor ads ({top_n / max(n_sp, 1):.0%}). The sponsor sample comes from "
+        f"{sp_emp.size} employers. Re-running the main comparison without that employer "
+        f"(n = {len(main_ex):,}, {int(main_ex['sponsor_flag'].sum())} sponsor ads):",
+        "",
+    ]
+    if cmp_ex.empty:
+        lines.append("(no skills met the minimum count)")
+    else:
+        lines += [
+            "| skill | default diff (q) | without top employer: diff (q) |",
+            "|---|---:|---:|",
+        ]
+        for r in sig_default.itertuples():
+            m = cmp_ex[cmp_ex["skill"] == r.skill]
+            ex = (
+                f"{m['diff'].iloc[0] * 100:+.1f} pp ({m['q_bh'].iloc[0]:.3f})"
+                if len(m)
+                else "below minimum count"
+            )
+            lines.append(f"| {r.skill} | {r.diff * 100:+.1f} pp ({r.q_bh:.3f}) | {ex} |")
+        n_keep = int((cmp_ex["q_bh"] < 0.05).sum())
+        lines += [
+            "",
+            f"Without it, {n_keep} of {len(cmp_ex)} tested skills differ at q < 0.05. Differences "
+            "that vanish here mostly describe one employer, not sponsors in general.",
+        ]
     lines += [
         "",
         "## Limitations",

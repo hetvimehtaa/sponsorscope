@@ -52,3 +52,28 @@ def test_find_csv_attachment():
     }
     att = reg.find_csv_attachment(content)
     assert reg.register_date_from_url(att["url"]) == "2026-12-02"
+
+
+def test_quality_report_on_synthetic_warehouse(tmp_path, monkeypatch):
+    """Data-quality report built from two synthetic ads."""
+    from sponsorscope.ingest import quality
+
+    cache = tmp_path / "reed"
+    (cache / "jobs").mkdir(parents=True)
+    for i in (1, 2):
+        (cache / "jobs" / f"{i}.json").write_text(json.dumps(synthetic_reed_job(i)))
+    (cache / "agency_ids.json").write_text("[2]")
+    (cache / "search_hits.json").write_text(json.dumps([{"term": "t", "jobId": 1}]))
+    csv = tmp_path / "reg.csv"
+    csv.write_text(
+        "Organisation Name,Town/City,County,Type & Rating,Route\n"
+        "Acme Analytics Limited,London,,Worker (A rating),Skilled Worker\n"
+    )
+    db = tmp_path / "q.duckdb"
+    con = connect(db)
+    load_register(con, csv)
+    load_ads(con, cache)
+    con.close()
+    monkeypatch.setattr(quality, "DB_PATH", db)
+    text = quality.build_report()
+    assert "Who posted the ad" in text

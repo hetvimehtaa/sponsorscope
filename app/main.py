@@ -20,6 +20,12 @@ st.caption(
     "or advertise different pay? Sources: Reed.co.uk (job ads) and the Home Office register of "
     "licensed sponsors. Associations only. Not careers or immigration advice."
 )
+_p3 = PROCESSED / "phase3_summary.json"
+if _p3.exists() and json.loads(_p3.read_text()).get("preliminary"):
+    st.warning(
+        "Preliminary results: skill tags come from the regex extractor while the chosen LLM "
+        "extractor waits for Gemini quota. Numbers will be updated."
+    )
 
 
 def md(name: str) -> None:
@@ -38,7 +44,7 @@ def md(name: str) -> None:
 
 def csv(name: str) -> pd.DataFrame | None:
     path = PROCESSED / name
-    return pd.read_csv(path) if path.exists() else None
+    return pd.read_csv(path).drop(columns="Unnamed: 0", errors="ignore") if path.exists() else None
 
 
 tabs = st.tabs(

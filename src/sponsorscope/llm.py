@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import BaseModel
-from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
+from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_exponential
 
 from sponsorscope.config import CACHE, has_secret
 
@@ -31,8 +31,19 @@ SKIP_NOTE = "not run: no LLM key"
 DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
+QUOTA_NOTE = "not run: LLM daily quota exhausted"
+
+
+def _daily_quota(exc: BaseException) -> bool:
+    """A per-day free-tier quota error (429 RESOURCE_EXHAUSTED ... PerDay)."""
+    msg = str(exc)
+    return "RESOURCE_EXHAUSTED" in msg and ("PerDay" in msg or "per day" in msg)
+
+
 def _transient(exc: BaseException) -> bool:
     """Rate limits, overload (429, 5xx) and dropped connections are retried; others are raised."""
+    if _daily_quota(exc):
+        return False  # resets hours later: retrying only wastes time
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
     if code in (429, 500, 502, 503, 504):
         return True
@@ -53,18 +64,27 @@ def _transient(exc: BaseException) -> bool:
     return any(n in names for n in transport)
 
 
-@retry(
-    retry=retry_if_exception(_transient),
-    wait=wait_exponential(multiplier=4, min=5, max=120),
-    stop=stop_after_attempt(8),
-    reraise=True,
-)
-def _call_with_retry(backend, prompt, model, schema):
-    return backend(prompt, model, schema)
+_WAIT = wait_exponential(multiplier=4, min=5, max=120)
+
+
+def _call_with_retry(backend, prompt, model, schema, attempts: int = 8):
+    """Retry transient errors with exponential backoff (5 s to 120 s between attempts)."""
+    for attempt in Retrying(
+        retry=retry_if_exception(_transient),
+        wait=_WAIT,
+        stop=stop_after_attempt(attempts),
+        reraise=True,
+    ):
+        with attempt:
+            return backend(prompt, model, schema)
 
 
 class LLMUnavailable(RuntimeError):
     """Raised when an LLM step is requested but provider is 'none'."""
+
+
+class LLMQuotaExhausted(LLMUnavailable):
+    """Raised when the provider's daily quota is used up; callers fall back like no-key."""
 
 
 class Backend(Protocol):
@@ -114,6 +134,7 @@ class LLMClient:
     model: str = DEFAULT_MODEL
     cache_dir: Path = LLM_CACHE
     min_interval: float = 4.0  # free-tier friendly throttle
+    attempts: int = 8  # interactive callers (assistant, API) use fewer
     backend: Backend | None = None
     _last: float = 0.0
 
@@ -146,7 +167,14 @@ class LLMClient:
                 time.sleep(wait)
             self._last = time.monotonic()
             t0 = time.perf_counter()
-            text, usage = _call_with_retry(self.backend, prompt, self.model, schema)
+            try:
+                text, usage = _call_with_retry(
+                    self.backend, prompt, self.model, schema, self.attempts
+                )
+            except Exception as exc:
+                if _daily_quota(exc):
+                    raise LLMQuotaExhausted(f"{task}: {QUOTA_NOTE} ({self.model})") from exc
+                raise
             latency = time.perf_counter() - t0
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"text": text}))

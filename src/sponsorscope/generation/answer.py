@@ -6,6 +6,7 @@ Uses the LLM when available; otherwise falls back to an extractive answer (the t
 
 from __future__ import annotations
 
+import os
 import re
 import time
 from pathlib import Path
@@ -16,7 +17,7 @@ from pydantic import BaseModel, Field
 from sponsorscope.config import ROOT
 from sponsorscope.guardrails.injection import validate_question, wrap_untrusted
 from sponsorscope.guardrails.pii import redact
-from sponsorscope.llm import LLMClient, LLMUnavailable
+from sponsorscope.llm import LLMClient, LLMQuotaExhausted, LLMUnavailable
 from sponsorscope.retrieval.search import Hit, Retriever
 from sponsorscope.skills.taxonomy import skill_to_group
 
@@ -26,15 +27,18 @@ PROMPT = (
     if (ROOT / "prompts" / f"{PROMPT_VERSION}.md").exists()
     else ""
 )
-REFUSE_RERANK = 0.0  # cross-encoder logit below which evidence counts as weak
+# Cross-encoder logit below which evidence counts as weak. 0.0 was fixed before evaluation.
+# Sensitivity (docs/evaluation.md): -3.0 answers more real lookups but refuses fewer
+# unanswerable questions (40% vs 60% on the silver set).
+REFUSE_RERANK = float(os.environ.get("REFUSE_RERANK", "0.0"))
 TOP_K = 5
 
 AGGREGATE = re.compile(
     r"(?i)\b(how many|what (?:share|percentage|proportion|fraction)|percent|average|median|"
-    r"most common|how often)\b"
+    r"most common|how often|how common|how frequently)\b"
 )
 ADVICE = re.compile(
-    r"(?i)\b(will i get|can i get|should i apply|am i eligible|my visa|my chances|"
+    r"(?i)\b(will i get|can i get|should i|am i eligible|my visa|my chances|"
     r"immigration advice|which job should i)\b"
 )
 
@@ -139,7 +143,7 @@ class Assistant:
         refuse_below: float = REFUSE_RERANK,
     ):
         self.retriever = retriever or Retriever()
-        self.llm = llm or LLMClient()
+        self.llm = llm or LLMClient(attempts=2)  # answer fast; fall back to extractive
         self.ads = ads
         self.refuse_below = refuse_below
 
@@ -206,13 +210,14 @@ class Assistant:
                 input_tokens=after["input_tokens"] - before["input_tokens"],
                 output_tokens=after["output_tokens"] - before["output_tokens"],
             )
-        except LLMUnavailable:
+        except LLMUnavailable as exc:
+            why = "LLM quota used up" if isinstance(exc, LLMQuotaExhausted) else "no LLM configured"
             lines = [f"[{c.n}] {c.title}, {c.employer}" for c in cites]
             return Answer(
                 question=q,
                 mode="extractive",
                 citations=cites,
-                answer="Most relevant adverts (no LLM configured): " + "; ".join(lines),
+                answer=f"Most relevant adverts ({why}): " + "; ".join(lines),
                 latency_s=time.perf_counter() - t0,
             )
 

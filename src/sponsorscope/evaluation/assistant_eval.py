@@ -24,9 +24,16 @@ from pydantic import BaseModel
 
 from sponsorscope.analysis.data import load
 from sponsorscope.config import DOCS, EVAL, PROCESSED
-from sponsorscope.generation.answer import Assistant, load_prompt
+from sponsorscope.generation.answer import REFUSE_RERANK, Assistant, load_prompt
 from sponsorscope.guardrails.injection import wrap_untrusted
-from sponsorscope.llm import SKIP_NOTE, LLMClient, LLMUnavailable, usage_summary
+from sponsorscope.llm import (
+    QUOTA_NOTE,
+    SKIP_NOTE,
+    LLMClient,
+    LLMQuotaExhausted,
+    LLMUnavailable,
+    usage_summary,
+)
 from sponsorscope.retrieval.search import Retriever
 
 REPORT = DOCS / "evaluation.md"
@@ -244,8 +251,12 @@ def run() -> dict:
                 JudgeVerdict,
             )
             judged.append({"question": r.question, "answer": r.answer, **v.model_dump()})
-    except LLMUnavailable:
-        judge_note = f"LLM judge {SKIP_NOTE}."
+    except LLMUnavailable as exc:
+        why = QUOTA_NOTE if isinstance(exc, LLMQuotaExhausted) else SKIP_NOTE
+        judge_note = f"LLM judge {why}" + (
+            f" (stopped after {len(judged)} verdicts, which are not reported)." if judged else "."
+        )
+        judged = []
     jdf = pd.DataFrame(judged)
 
     # metrics
@@ -269,8 +280,10 @@ def run() -> dict:
         "# Phase 7: Assistant evaluation",
         "",
         f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} by `make evaluate`. "
-        f"Answer mode: **{res['mode'].mode().iloc[0]}**; LLM `{llm.model}` "
-        f"({'available' if llm.available else 'not configured'}).",
+        "Answer modes: "
+        + ", ".join(f"{k} {v}" for k, v in res["mode"].value_counts().items())
+        + f" (LLM `{llm.model}`; `extractive` means no LLM answer, e.g. quota used up). "
+        f"Refusal threshold: rerank logit < {REFUSE_RERANK}.",
         "",
         "**All metrics in this file are silver-label estimates.** The golden set was generated "
         "from the data by templates (data/eval/golden_silver.json). Reference numbers come from "

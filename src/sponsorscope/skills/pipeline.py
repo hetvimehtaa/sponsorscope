@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 import numpy as np
 import pandas as pd
 
-from sponsorscope.config import DB_PATH, DOCS
+from sponsorscope.config import DB_PATH, DOCS, PROCESSED
 from sponsorscope.evaluation.metrics import stratified_sample
 from sponsorscope.ingest.warehouse import connect
 from sponsorscope.llm import SKIP_NOTE, LLMClient, LLMUnavailable, _transient
@@ -153,6 +153,18 @@ def main() -> None:
             + ", ".join(f"{m} {v:.3f}" for m, v in allrows.items())
         )
 
+    # Optional override (SKILLS_METHOD=regex|embedding|llm), e.g. to finish without LLM quota.
+    forced = os.environ.get("SKILLS_METHOD", "").strip()
+    preliminary = bool(forced) and not comp.empty and forced != final
+    if forced:
+        if preliminary:
+            reason += (
+                f". **Preliminary:** the comparison picks {final}, but this table was built with "
+                f"{forced} (`SKILLS_METHOD={forced}`) because the Gemini free-tier daily quota ran "
+                f"out before all ads were tagged. Results based on it are preliminary."
+            )
+        final = forced
+
     # final skills table for all ads
     if final == "regex":
         table = regex_extractor.skills_table(
@@ -254,7 +266,13 @@ def main() -> None:
         "",
     ]
     REPORT.write_text("\n".join(lines))
-    summary = {"final": final, "threshold": chosen_thr, "rows": len(table)}
+    summary = {
+        "final": final,
+        "preliminary": preliminary,
+        "threshold": chosen_thr,
+        "rows": len(table),
+    }
+    (PROCESSED / "phase3_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary))
 
 

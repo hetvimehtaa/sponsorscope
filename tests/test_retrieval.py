@@ -15,14 +15,23 @@ def toy_embed(text):
 
 
 def make():
-    chunks = pd.DataFrame({
-        "chunk_id": ["1-0", "2-0", "3-0", "3-1"], "job_id": [1, 2, 3, 3],
-        "text": ["Python data analyst role", "Excel reporting for NHS trust",
-                 "Finance analyst with Excel", "Finance analyst Python modelling"],
-        "sponsor_flag": [True, False, True, True], "seniority": ["entry", "entry", "mid", "mid"],
-        "employer": ["Emp A", "Emp B", "Emp C", "Emp C"], "title": ["T1", "T2", "T3", "T3"],
-        "url": ["u1", "u2", "u3", "u3"],
-    })  # fmt: skip
+    chunks = pd.DataFrame(
+        {
+            "chunk_id": ["1-0", "2-0", "3-0", "3-1"],
+            "job_id": [1, 2, 3, 3],
+            "text": [
+                "Python data analyst role",
+                "Excel reporting for NHS trust",
+                "Finance analyst with Excel",
+                "Finance analyst Python modelling",
+            ],
+            "sponsor_flag": [True, False, True, True],
+            "seniority": ["entry", "entry", "mid", "mid"],
+            "employer": ["Emp A", "Emp B", "Emp C", "Emp C"],
+            "title": ["T1", "T2", "T3", "T3"],
+            "url": ["u1", "u2", "u3", "u3"],
+        }
+    )
     emb = np.vstack([toy_embed(t) for t in chunks["text"]])
     overlap = lambda q, ts: [len(set(q.lower().split()) & set(t.lower().split())) for t in ts]  # noqa: E731
     return Retriever(chunks, emb, embed_fn=toy_embed, rerank_fn=overlap)

@@ -131,9 +131,18 @@ class LLMClient:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"text": text}))
             with (self.cache_dir / "usage.jsonl").open("a") as fh:
-                fh.write(json.dumps({"ts": datetime.now(UTC).isoformat(), "task": task,
-                                     "model": self.model, "latency_s": round(latency, 3),
-                                     **usage}) + "\n")  # fmt: skip
+                fh.write(
+                    json.dumps(
+                        {
+                            "ts": datetime.now(UTC).isoformat(),
+                            "task": task,
+                            "model": self.model,
+                            "latency_s": round(latency, 3),
+                            **usage,
+                        }
+                    )
+                    + "\n"
+                )
         return schema.model_validate_json(text) if schema else text
 
 

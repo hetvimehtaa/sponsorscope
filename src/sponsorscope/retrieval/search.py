@@ -46,8 +46,13 @@ class Hit:
 
 
 class Retriever:
-    def __init__(self, chunks: pd.DataFrame | None = None, embeddings: np.ndarray | None = None,
-                 embed_fn=None, rerank_fn=None):  # fmt: skip
+    def __init__(
+        self,
+        chunks: pd.DataFrame | None = None,
+        embeddings: np.ndarray | None = None,
+        embed_fn=None,
+        rerank_fn=None,
+    ):
         """Load from disk by default; tests inject chunks, embeddings and functions."""
         if chunks is None:
             import faiss

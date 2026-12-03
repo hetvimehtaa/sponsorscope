@@ -32,7 +32,7 @@ def load(con=None) -> tuple[pd.DataFrame, list[str]]:
         """
         SELECT a.job_id, a.employer_name, a.job_title, a.location, a.seniority, a.role_family,
                a.contract_type, a.full_time, a.part_time, a.salary_mid, a.salary_disclosed,
-               a.is_agency, a.date_posted, a.job_url,
+               a.is_agency, a.poster, a.date_posted, a.job_url,
                m.match_method, m.match_score, m.matched_org
         FROM ads_clean a LEFT JOIN employer_matches m USING (job_id)
         """

@@ -38,7 +38,9 @@ CATS = ["role_family", "seniority", "region", "contract_type"]
 def design(df: pd.DataFrame, skills: list[str]) -> pd.DataFrame:
     X = pd.get_dummies(df[CATS], drop_first=True, dtype=float)
     X["full_time"] = df["full_time"].astype(float)
-    X["sponsor_flag"] = df["sponsor_flag"].astype(float)
+    # sponsor status is only identifiable for direct employers; agency ads get their own dummy
+    X["sponsor_flag"] = (df["sponsor_flag"] & ~df["is_agency"]).astype(float)
+    X["agency_ad"] = df["is_agency"].astype(float)
     for s in skills:
         X[f"skill: {s}"] = df[s].astype(float)
     return X
@@ -56,9 +58,16 @@ def lgbm():
     import lightgbm as lgb
 
     return lgb.LGBMRegressor(
-        n_estimators=400, learning_rate=0.03, num_leaves=15, min_child_samples=20,
-        subsample=0.8, subsample_freq=1, colsample_bytree=0.8, verbose=-1, random_state=0,
-    )  # fmt: skip
+        n_estimators=400,
+        learning_rate=0.03,
+        num_leaves=15,
+        min_child_samples=20,
+        subsample=0.8,
+        subsample_freq=1,
+        colsample_bytree=0.8,
+        verbose=-1,
+        random_state=0,
+    )
 
 
 def cross_validate(X: pd.DataFrame, y: np.ndarray, groups: np.ndarray, k: int = 5) -> dict:
@@ -94,20 +103,28 @@ def shap_effects(model, X: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
         if on.sum() == 0 or (~on).sum() == 0:
             continue
         delta = sv[on.values, j].mean() - sv[~on.values, j].mean()
-        rows.append({"feature": c, "shap_log_delta": float(delta),
-                     "shap_pct": float(np.exp(delta) - 1),
-                     "mean_abs_shap": float(np.abs(sv[:, j]).mean())})  # fmt: skip
+        rows.append(
+            {
+                "feature": c,
+                "shap_log_delta": float(delta),
+                "shap_pct": float(np.exp(delta) - 1),
+                "mean_abs_shap": float(np.abs(sv[:, j]).mean()),
+            }
+        )
     return pd.DataFrame(rows)
 
 
 def run() -> dict:
     FIG.mkdir(parents=True, exist_ok=True)
     ads, all_skills = load()
-    direct = ads[~ads["is_agency"] & ads["in_scope"]]
-    pay = direct[direct["salary_disclosed"]].copy()
-    disclosure = direct["salary_disclosed"].mean()
+    scope = ads[ads["in_scope"]]
+    direct = scope[~scope["is_agency"]]
+    # skill-pay question uses every in-scope ad with a disclosed salary (decision D5)
+    pay = scope[scope["salary_disclosed"]].copy()
+    disclosure = scope["salary_disclosed"].mean()
+    disc_by_poster = scope.groupby("poster")["salary_disclosed"].mean().to_dict()
     disc_by_sponsor = direct.groupby("sponsor_flag")["salary_disclosed"].mean().to_dict()
-    disc_by_sen = direct.groupby("seniority")["salary_disclosed"].mean().to_dict()
+    disc_by_sen = scope.groupby("seniority")["salary_disclosed"].mean().to_dict()
 
     skills = [s for s in all_skills if pay[s].sum() >= MIN_SKILL_ADS]
     X = design(pay, skills)
@@ -116,12 +133,16 @@ def run() -> dict:
 
     ols = fit_ols(X, y, groups)
     ci = ols.conf_int()
-    coef = pd.DataFrame({
-        "feature": ols.params.index, "beta": ols.params.values,
-        "pct": np.exp(ols.params.values) - 1,
-        "pct_lo": np.exp(ci[0].values) - 1, "pct_hi": np.exp(ci[1].values) - 1,
-        "p": ols.pvalues.values,
-    })  # fmt: skip
+    coef = pd.DataFrame(
+        {
+            "feature": ols.params.index,
+            "beta": ols.params.values,
+            "pct": np.exp(ols.params.values) - 1,
+            "pct_lo": np.exp(ci[0].values) - 1,
+            "pct_hi": np.exp(ci[1].values) - 1,
+            "p": ols.pvalues.values,
+        }
+    )
     coef = coef[coef["feature"] != "const"]
 
     cv = cross_validate(X, y, groups)
@@ -131,20 +152,28 @@ def run() -> dict:
     table = coef.merge(shap_df, on="feature", how="left")
     table.to_csv(PROCESSED / "phase5_pay_associations.csv", index=False)
 
-    # entry-level only regression, if large enough
-    entry = pay[pay["seniority"] == "entry"]
-    entry_res = None
-    if len(entry) >= 150:
-        sen_cols = [c for c in X.columns if c.startswith("seniority_")]
-        Xe = design(entry, skills).drop(columns=sen_cols, errors="ignore")
-        Xe = Xe.loc[:, Xe.std() > 0]
-        ge = pd.factorize(entry["employer_name"].str.lower())[0]
-        er = fit_ols(Xe, np.log(entry["salary_mid"].values), ge)
-        if "sponsor_flag" in er.params:
-            lo, hi = er.conf_int().loc["sponsor_flag"]
-            entry_res = {"n": len(entry), "pct": float(np.exp(er.params["sponsor_flag"]) - 1),
-                         "lo": float(np.exp(lo) - 1), "hi": float(np.exp(hi) - 1),
-                         "p": float(er.pvalues["sponsor_flag"])}  # fmt: skip
+    # sponsor vs non-sponsor pay: direct-employer ads only (controls, no skill dummies)
+    pd_direct = pay[~pay["is_agency"]]
+    direct_res = None
+    if len(pd_direct) >= 30 and pd_direct["sponsor_flag"].nunique() == 2:
+        Xd = design(pd_direct, []).drop(columns=["agency_ad"])
+        Xd = Xd.loc[:, Xd.std() > 0]
+        gd = pd.factorize(pd_direct["employer_name"].str.lower())[0]
+        dr = fit_ols(Xd, np.log(pd_direct["salary_mid"].values), gd)
+        lo, hi = dr.conf_int().loc["sponsor_flag"]
+        direct_res = {
+            "n": len(pd_direct),
+            "n_sponsor": int(pd_direct["sponsor_flag"].sum()),
+            "n_employers": int(pd_direct["employer_name"].str.lower().nunique()),
+            "pct": float(np.exp(dr.params["sponsor_flag"]) - 1),
+            "lo": float(np.exp(lo) - 1),
+            "hi": float(np.exp(hi) - 1),
+            "p": float(dr.pvalues["sponsor_flag"]),
+            "median_sponsor": float(
+                pd_direct.loc[pd_direct["sponsor_flag"], "salary_mid"].median()
+            ),
+            "median_non": float(pd_direct.loc[~pd_direct["sponsor_flag"], "salary_mid"].median()),
+        }
 
     # MLflow tracking
     import mlflow
@@ -162,15 +191,22 @@ def run() -> dict:
                     "target": "log salary_mid",
                 }
             )
-            mlflow.log_metrics(cv[m])  # fmt: skip
+            mlflow.log_metrics(cv[m])
 
     # figure: skill premia, OLS vs SHAP
     sk = table[table["feature"].str.startswith("skill: ")].sort_values("pct")
     fig, ax = plt.subplots(figsize=(7, 0.3 * len(sk) + 1.2))
     yy = np.arange(len(sk))
-    ax.errorbar(sk["pct"] * 100, yy, xerr=[(sk["pct"] - sk["pct_lo"]) * 100,
-                (sk["pct_hi"] - sk["pct"]) * 100], fmt="o", color="#1f5fbf", ms=4,
-                capsize=2, label="OLS (95% CI)")  # fmt: skip
+    ax.errorbar(
+        sk["pct"] * 100,
+        yy,
+        xerr=[(sk["pct"] - sk["pct_lo"]) * 100, (sk["pct_hi"] - sk["pct"]) * 100],
+        fmt="o",
+        color="#1f5fbf",
+        ms=4,
+        capsize=2,
+        label="OLS (95% CI)",
+    )
     ax.scatter(sk["shap_pct"] * 100, yy, marker="x", color="#d95f02", label="LightGBM SHAP")
     ax.axvline(0, color="#444", lw=0.8)
     ax.set_yticks(yy, sk["feature"].str.replace("skill: ", ""))
@@ -190,9 +226,12 @@ def run() -> dict:
         "",
         "## Sample",
         "",
-        f"- Direct-employer ads: {len(direct):,}. Ads with a usable annual GBP salary: "
-        f"**{len(pay):,}** ({disclosure:.1%}).",
-        "- Disclosure rate by sponsor_flag: "
+        f"- Data and analytics ads: {len(scope):,}. Ads with a usable annual GBP salary: "
+        f"**{len(pay):,}** ({disclosure:.1%}), of which {len(pd_direct):,} are from direct "
+        "employers.",
+        "- Disclosure rate by poster: "
+        + ", ".join(f"{k} {v:.1%}" for k, v in disc_by_poster.items()),
+        "- Disclosure rate among direct-employer ads by sponsor_flag: "
         + ", ".join(
             f"{'sponsor' if k else 'non-sponsor'} {v:.1%}" for k, v in disc_by_sponsor.items()
         ),
@@ -206,17 +245,25 @@ def run() -> dict:
         "",
         "## Sponsor status and pay",
         "",
-        f"- All seniorities, with controls: sponsor ads advertise {pct(sp['pct'])} "
-        f"(95% CI {pct(sp['pct_lo'])} to {pct(sp['pct_hi'])}, p = {sp['p']:.3f}) compared with "
-        "otherwise similar non-sponsor ads.",
+        "Sponsor status can only be identified for direct employers, so this comparison uses "
+        "direct-employer ads with a disclosed salary only.",
+        "",
     ]
-    if entry_res:
-        lines.append(
-            f"- Entry-level only (n = {entry_res['n']:,}): {pct(entry_res['pct'])} "
-            f"(95% CI {pct(entry_res['lo'])} to {pct(entry_res['hi'])}, p = {entry_res['p']:.3f})."
-        )
+    if direct_res:
+        d = direct_res
+        lines += [
+            f"- n = {d['n']:,} ads ({d['n_sponsor']:,} from sponsors) from {d['n_employers']:,} "
+            "employers.",
+            f"- Raw medians: sponsors £{d['median_sponsor']:,.0f}, non-sponsors "
+            f"£{d['median_non']:,.0f}.",
+            f"- With controls for role family, seniority, region, contract type and full-time: "
+            f"sponsor ads advertise {pct(d['pct'])} (95% CI {pct(d['lo'])} to {pct(d['hi'])}, "
+            f"p = {d['p']:.3f}) compared with similar non-sponsor ads.",
+            f"- In the full skill model, which also includes agency ads, the sponsor coefficient "
+            f"is {pct(sp['pct'])} (95% CI {pct(sp['pct_lo'])} to {pct(sp['pct_hi'])}).",
+        ]
     else:
-        lines.append(f"- Entry-level only: not estimated (n = {len(entry)} < 150).")
+        lines.append(f"- Not estimated: only {len(pd_direct)} direct-employer ads disclose pay.")
     lines += [
         "",
         "## Model comparison (5-fold GroupKFold by employer)",
@@ -260,8 +307,13 @@ def run() -> dict:
         "",
     ]
     REPORT.write_text("\n".join(lines))
-    summary = {"n_pay": len(pay), "disclosure": disclosure, "cv": cv,
-               "sponsor_pct": float(sp["pct"]), "entry": entry_res}  # fmt: skip
+    summary = {
+        "n_pay": len(pay),
+        "disclosure": disclosure,
+        "cv": cv,
+        "sponsor_pct": float(sp["pct"]),
+        "direct_sponsor": direct_res,
+    }
     (PROCESSED / "phase5_summary.json").write_text(json.dumps(summary, indent=2, default=float))
     return summary
 

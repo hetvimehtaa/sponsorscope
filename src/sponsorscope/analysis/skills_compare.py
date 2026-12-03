@@ -1,6 +1,7 @@
 """Phase 4: skill prevalence and sponsor vs non-sponsor comparison.
 
-Main population: non-agency, entry-level ads. Comparisons: all non-agency ads; agency ads.
+Main population (decision D5): non-senior ads from direct employers in data and analytics roles.
+Subgroup: entry level by title. Comparisons: all direct-employer ads; agency ads.
 Per skill: proportions, Newcombe 95% CI for the difference, Cohen's h, and a p-value from a
 logistic regression with employer-clustered standard errors (ads from one employer are not
 independent). Benjamini-Hochberg correction across skills. Robustness: three match definitions.
@@ -98,9 +99,14 @@ def forest_plot(cmp: pd.DataFrame, title: str, path) -> None:
     top = cmp.head(20).iloc[::-1]
     fig, ax = plt.subplots(figsize=(7, 0.32 * len(top) + 1.2))
     sig = top["q_bh"] < 0.05
-    ax.errorbar(top["diff"] * 100, range(len(top)),
-                xerr=[(top["diff"] - top["diff_lo"]) * 100, (top["diff_hi"] - top["diff"]) * 100],
-                fmt="none", ecolor="#999", capsize=2)  # fmt: skip
+    ax.errorbar(
+        top["diff"] * 100,
+        range(len(top)),
+        xerr=[(top["diff"] - top["diff_lo"]) * 100, (top["diff_hi"] - top["diff"]) * 100],
+        fmt="none",
+        ecolor="#999",
+        capsize=2,
+    )
     ax.scatter(top["diff"] * 100, range(len(top)), c=np.where(sig, "#1f5fbf", "#bbb"), zorder=3)
     ax.axvline(0, color="#444", lw=0.8)
     ax.set_yticks(range(len(top)), top["skill"])
@@ -131,7 +137,8 @@ def run() -> dict:
     ads, skills = load()
     ads = ads[ads["in_scope"]]
     direct = ads[~ads["is_agency"]]
-    main = direct[direct["seniority"] == "entry"]
+    main = direct[direct["seniority"] != "senior"]
+    entry = direct[direct["seniority"] == "entry"]
     agency = ads[ads["is_agency"]]
 
     prev_main = prevalence(main, skills)
@@ -139,21 +146,36 @@ def run() -> dict:
     cmp_main = compare(main, skills)
     cmp_all = compare(direct, skills)
     cmp_agency = compare(agency, skills)
+    cmp_entry = compare(entry, skills)
     robust = {f: compare(main, skills, f) for f in ["sponsor_strict", "sponsor_lenient"]}
 
-    bar_plot(prev_main, f"Skill prevalence, entry-level direct-employer ads (n={len(main):,})",
-             FIG / "skills_prevalence_entry.png")  # fmt: skip
+    bar_plot(
+        prev_main,
+        f"Skill prevalence, non-senior direct-employer ads (n={len(main):,})",
+        FIG / "skills_prevalence_main.png",
+    )
     if not cmp_main.empty:
-        forest_plot(cmp_main, "Entry-level direct ads: sponsor vs non-sponsor",
-                    FIG / "skills_sponsor_diff_entry.png")  # fmt: skip
+        forest_plot(
+            cmp_main,
+            "Non-senior direct-employer ads: sponsor vs non-sponsor",
+            FIG / "skills_sponsor_diff_main.png",
+        )
     if not cmp_all.empty:
-        forest_plot(cmp_all, "All direct-employer ads: sponsor vs non-sponsor",
-                    FIG / "skills_sponsor_diff_all.png")  # fmt: skip
+        forest_plot(
+            cmp_all,
+            "All direct-employer ads: sponsor vs non-sponsor",
+            FIG / "skills_sponsor_diff_all.png",
+        )
 
-    for name, t in {"prevalence_entry": prev_main, "prevalence_by_role": prev_role,
-                    "compare_entry": cmp_main, "compare_all_direct": cmp_all,
-                    "compare_agency": cmp_agency,
-                    **{f"compare_entry_{k}": v for k, v in robust.items()}}.items():  # fmt: skip
+    for name, t in {
+        "prevalence_main": prev_main,
+        "prevalence_by_role": prev_role,
+        "compare_main": cmp_main,
+        "compare_entry": cmp_entry,
+        "compare_all_direct": cmp_all,
+        "compare_agency": cmp_agency,
+        **{f"compare_main_{k}": v for k, v in robust.items()},
+    }.items():
         t.to_csv(PROCESSED / f"phase4_{name}.csv")
 
     # robustness: does each significant default finding keep its sign and significance?
@@ -171,8 +193,10 @@ def run() -> dict:
     def table(c: pd.DataFrame, n: int = 15) -> list[str]:
         if c.empty:
             return ["(no skills met the minimum count)"]
-        out = ["| skill | sponsor | non-sponsor | diff (95% CI) | Cohen's h | q (BH) |",
-               "|---|---:|---:|---|---:|---:|"]  # fmt: skip
+        out = [
+            "| skill | sponsor | non-sponsor | diff (95% CI) | Cohen's h | q (BH) |",
+            "|---|---:|---:|---|---:|---:|",
+        ]
         for r in c.head(n).itertuples():
             out.append(
                 f"| {r.skill} | {_pct(r.sponsor_pct)} | {_pct(r.non_sponsor_pct)} | "
@@ -194,9 +218,11 @@ def run() -> dict:
         "## Populations",
         "",
         "All populations are restricted to data and analytics role families (decision D4).",
-        f"- Main: entry-level ads from direct employers, n = {len(main):,}. Of these, "
+        f"- Main: non-senior (entry or mid) ads from direct employers, n = {len(main):,}. "
+        "Of these, "
         f"{int(main['sponsor_flag'].sum()):,} are from licensed sponsors "
         f"({_pct(sponsor_share)}, 95% CI {_pct(lo)} to {_pct(hi)}).",
+        f"- Subgroup: entry level by job title, n = {len(entry):,} (too small for most tests).",
         f"- Comparison: all direct-employer ads (any seniority), n = {len(direct):,}.",
         f"- Recruitment-agency ads, reported separately, n = {len(agency):,}. The agency name is "
         "matched, not the hiring client's, so this comparison is weak.",
@@ -229,13 +255,17 @@ def run() -> dict:
         "|---|---:|",
         *[f"| {k} | {_pct(v)} |" for k, v in prev_main["share"].head(15).items()],
         "",
-        "![prevalence](figures/skills_prevalence_entry.png)",
+        "![prevalence](figures/skills_prevalence_main.png)",
         "",
-        "## Sponsor vs non-sponsor: entry-level direct-employer ads",
+        "## Sponsor vs non-sponsor: non-senior direct-employer ads (main)",
         "",
         *table(cmp_main),
         "",
-        "![diff](figures/skills_sponsor_diff_entry.png)",
+        "![diff](figures/skills_sponsor_diff_main.png)",
+        "",
+        f"## Subgroup: entry level by title (n = {len(entry):,})",
+        "",
+        *table(cmp_entry, 10),
         "",
         "## Comparison: all direct-employer ads",
         "",
@@ -254,8 +284,10 @@ def run() -> dict:
     if rob.empty:
         lines.append("No significant skills under the default definition to check.")
     else:
-        lines += ["| skill | default diff | strict diff (q) | lenient diff (q) |",
-                  "|---|---:|---:|---:|"]  # fmt: skip
+        lines += [
+            "| skill | default diff | strict diff (q) | lenient diff (q) |",
+            "|---|---:|---:|---:|",
+        ]
         for r in rob.itertuples():
             lines.append(
                 f"| {r.skill} | {r.default_diff * 100:+.1f} pp | "

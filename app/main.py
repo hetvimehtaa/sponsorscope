@@ -57,10 +57,11 @@ with tabs[0]:
 with tabs[1]:
     pop = st.radio(
         "Population",
-        ["entry", "all_direct", "agency"],
+        ["main", "entry", "all_direct", "agency"],
         horizontal=True,
         format_func={
-            "entry": "Entry-level, direct employers",
+            "main": "Non-senior, direct employers (main)",
+            "entry": "Entry level by title, direct employers",
             "all_direct": "All direct employers",
             "agency": "Recruitment agencies",
         }.get,

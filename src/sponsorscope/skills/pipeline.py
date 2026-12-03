@@ -98,9 +98,12 @@ def main() -> None:
         silver = None
 
     methods: dict[str, dict] = {}
-    methods["regex"] = {i: regex_extractor.extract(t) for i, t in
-                        zip(ids, (silver_ads["job_title"] + ". " + silver_ads["description"]),
-                            strict=True)}  # fmt: skip
+    methods["regex"] = {
+        i: regex_extractor.extract(t)
+        for i, t in zip(
+            ids, (silver_ads["job_title"] + ". " + silver_ads["description"]), strict=True
+        )
+    }
     llm_note = ""
     try:
         methods["llm"] = llm_extractor.extract(records, extract_client)
@@ -147,9 +150,12 @@ def main() -> None:
     else:
         res = llm_extractor.extract(ads.to_dict("records"), extract_client)
         table = pd.DataFrame(
-            [{"job_id": i, "skill_group": g, "skill": s, "method": "llm"}
-             for i, found in res.items() for g, s in found]
-        )  # fmt: skip
+            [
+                {"job_id": i, "skill_group": g, "skill": s, "method": "llm"}
+                for i, found in res.items()
+                for g, s in found
+            ]
+        )
     con.register("t_df", table)
     con.execute("CREATE OR REPLACE TABLE ad_skills AS SELECT * FROM t_df")
     con.unregister("t_df")
@@ -193,9 +199,13 @@ def main() -> None:
     if llm_note:
         lines.append(f"- {llm_note}")
     if not comp.empty:
-        lines += ["", "## Comparison (micro-averaged, silver labels)", "",
-                  "| method | group | precision | recall | F1 | TP | FP | FN |",
-                  "|---|---|---:|---:|---:|---:|---:|---:|"]  # fmt: skip
+        lines += [
+            "",
+            "## Comparison (micro-averaged, silver labels)",
+            "",
+            "| method | group | precision | recall | F1 | TP | FP | FN |",
+            "|---|---|---:|---:|---:|---:|---:|---:|",
+        ]
         for r in comp.itertuples():
             lines.append(
                 f"| {r.method} | {r.group} | {r.precision:.2f} | {r.recall:.2f} | {r.f1:.2f} | "

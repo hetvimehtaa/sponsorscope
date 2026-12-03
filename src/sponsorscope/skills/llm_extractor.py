@@ -65,10 +65,12 @@ class SilverExtraction(BaseModel):
 
 def _payload(batch: list[dict], max_chars: int = 6000) -> str:
     return json.dumps(
-        [{"job_id": a["job_id"], "title": a["job_title"], "text": a["description"][:max_chars]}
-         for a in batch],
+        [
+            {"job_id": a["job_id"], "title": a["job_title"], "text": a["description"][:max_chars]}
+            for a in batch
+        ],
         ensure_ascii=False,
-    )  # fmt: skip
+    )
 
 
 def _valid(names: list[str]) -> list[tuple[str, str]]:

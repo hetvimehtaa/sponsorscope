@@ -55,7 +55,7 @@ class JudgeVerdict(BaseModel):
 
 
 def build_lookup(ads: pd.DataFrame, skills: list[str], n: int, seed: int) -> list[dict]:
-    pool = ads[(~ads["is_agency"]) & (ads["seniority"] == "entry")]
+    pool = ads[(~ads["is_agency"]) & (ads["seniority"] != "senior")]
     pool = pool.sample(n=min(n, len(pool)), random_state=seed)
     out = []
     for a in pool.itertuples():
@@ -78,14 +78,14 @@ def build_lookup(ads: pd.DataFrame, skills: list[str], n: int, seed: int) -> lis
 
 def build_aggregate(ads: pd.DataFrame, rng) -> list[dict]:
     direct = ads[~ads["is_agency"]]
-    entry = direct[direct["seniority"] == "entry"]
+    entry = direct[direct["seniority"] != "senior"]
     out = []
     for s in COMMON_SKILLS:
         if s in entry.columns:
             out.append(
                 {
                     "type": "aggregate",
-                    "question": f"What share of graduate and entry-level ads mention {s}?",
+                    "question": f"What share of non-senior ads mention {s}?",
                     "reference": [round(entry[s].mean() * 100, 1)],
                 }
             )
@@ -93,7 +93,7 @@ def build_aggregate(ads: pd.DataFrame, rng) -> list[dict]:
     out.append(
         {
             "type": "aggregate",
-            "question": "What is the median advertised salary for graduate and entry-level ads?",
+            "question": "What is the median advertised salary for non-senior ads?",
             "reference": [round(d["salary_mid"].median())],
         }
     )
@@ -118,7 +118,7 @@ def build_aggregate(ads: pd.DataFrame, rng) -> list[dict]:
 
 
 def build_comparison(ads: pd.DataFrame) -> list[dict]:
-    entry = ads[(~ads["is_agency"]) & (ads["seniority"] == "entry")]
+    entry = ads[(~ads["is_agency"]) & (ads["seniority"] != "senior")]
     s, n = entry[entry["sponsor_flag"]], entry[~entry["sponsor_flag"]]
     out = []
     for sk in COMMON_SKILLS + ["Stakeholder management", "AWS"]:
@@ -126,8 +126,8 @@ def build_comparison(ads: pd.DataFrame) -> list[dict]:
             out.append(
                 {
                     "type": "comparison",
-                    "question": f"Do graduate ads from licensed sponsors mention {sk} more "
-                    "often than graduate ads from non-sponsors? "
+                    "question": f"Do non-senior ads from licensed sponsors mention {sk} more "
+                    "often than non-senior ads from non-sponsors? "
                     "What share of each?",
                     "reference": [round(s[sk].mean() * 100, 1), round(n[sk].mean() * 100, 1)],
                 }
@@ -137,7 +137,7 @@ def build_comparison(ads: pd.DataFrame) -> list[dict]:
         {
             "type": "comparison",
             "question": "What is the median advertised salary for "
-            "graduate ads from licensed sponsors compared with non-sponsors?",
+            "non-senior ads from licensed sponsors compared with non-sponsors?",
             "reference": [round(ds["salary_mid"].median()), round(dn["salary_mid"].median())],
         }
     )

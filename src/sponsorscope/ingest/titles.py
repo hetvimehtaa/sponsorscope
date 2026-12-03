@@ -15,21 +15,37 @@ SENIOR = re.compile(
 
 ROLE_RULES: list[tuple[str, re.Pattern]] = [
     ("data_scientist", re.compile(r"(?i)data scien")),
-    ("ml_ai_engineer", re.compile(
-        r"(?i)machine learning|\bml\b|\bai\b|artificial intelligence|mlops|\bllm|deep learning|"
-        r"computer vision|\bnlp\b")),
+    (
+        "ml_ai_engineer",
+        re.compile(
+            r"(?i)machine learning|\bml\b|\bai\b|artificial intelligence|mlops|\bllm|deep learning|"
+            r"computer vision|\bnlp\b"
+        ),
+    ),
     ("business_analyst", re.compile(r"(?i)business (?:systems )?analy|process analy")),
-    ("data_analyst", re.compile(
-        r"(?i)data analy|insights? analy|\bbi\b|business intelligence|reporting analy|"
-        r"analytics|data engineer|mi analy|management information")),
+    (
+        "data_analyst",
+        re.compile(
+            r"(?i)data analy|insights? analy|\bbi\b|business intelligence|reporting analy|"
+            r"analytics|data engineer|mi analy|management information"
+        ),
+    ),
     ("consulting", re.compile(r"(?i)consult")),
-    ("finance_fintech", re.compile(
-        r"(?i)fintech|financ|investment|credit|risk analy|quant|actuar|pricing analy|"
-        r"commercial analy")),
-    ("technology_analyst", re.compile(
-        r"(?i)technology analy|\bit analy|systems? analy|technical analy|cyber|software")),
+    (
+        "finance_fintech",
+        re.compile(
+            r"(?i)fintech|financ|investment|credit|risk analy|quant|actuar|pricing analy|"
+            r"commercial analy"
+        ),
+    ),
+    (
+        "technology_analyst",
+        re.compile(
+            r"(?i)technology analy|\bit analy|systems? analy|technical analy|cyber|software"
+        ),
+    ),
     ("other_analyst", re.compile(r"(?i)analy")),
-]  # fmt: skip
+]
 
 SENIORITY_LEVELS = ["entry", "mid", "senior"]
 ROLE_FAMILIES = [name for name, _ in ROLE_RULES] + ["other"]

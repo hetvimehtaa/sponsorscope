@@ -9,11 +9,16 @@ from sponsorscope.guardrails.injection import InvalidQuestion
 from sponsorscope.llm import LLMClient
 from tests.test_retrieval import make
 
-ADS = pd.DataFrame({
-    "is_agency": [False] * 4, "seniority": ["entry", "entry", "mid", "entry"],
-    "sponsor_flag": [True, False, True, True], "salary_disclosed": [True, True, False, True],
-    "salary_mid": [30000.0, 26000.0, np.nan, 34000.0], "Python": [True, False, True, False],
-})  # fmt: skip
+ADS = pd.DataFrame(
+    {
+        "is_agency": [False] * 4,
+        "seniority": ["entry", "entry", "mid", "entry"],
+        "sponsor_flag": [True, False, True, True],
+        "salary_disclosed": [True, True, False, True],
+        "salary_mid": [30000.0, 26000.0, np.nan, 34000.0],
+        "Python": [True, False, True, False],
+    }
+)
 
 
 def none_llm(tmp_path):

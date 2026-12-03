@@ -44,10 +44,15 @@ def run_adjudication(pm: pd.DataFrame, client: LLMClient) -> tuple[pd.DataFrame,
     if review.empty:
         return pm, "no review-band pairs"
     items = [
-        {"id": int(r["index"]), "employer": r["employer_name"], "location": r["location"],
-         "register_name": r["matched_org"], "register_town": r["matched_town"]}
+        {
+            "id": int(r["index"]),
+            "employer": r["employer_name"],
+            "location": r["location"],
+            "register_name": r["matched_org"],
+            "register_town": r["matched_town"],
+        }
         for _, r in review.iterrows()
-    ]  # fmt: skip
+    ]
     try:
         verdicts = adjudicate(items, client)
     except LLMUnavailable:
@@ -63,10 +68,14 @@ def build_silver(pm: pd.DataFrame, idx: RegisterIndex, client: LLMClient) -> pd.
     sample["sample_id"] = range(1, len(sample) + 1)
     sample["candidates"] = [top_candidates(n, idx, k=5) for n in sample["employer_norm"]]
     items = [
-        {"id": int(r.sample_id), "employer": r.employer_name, "location": r.location,
-         "candidates": [{"name": c[0], "town": c[1]} for c in r.candidates]}
+        {
+            "id": int(r.sample_id),
+            "employer": r.employer_name,
+            "location": r.location,
+            "candidates": [{"name": c[0], "town": c[1]} for c in r.candidates],
+        }
         for r in sample.itertuples()
-    ]  # fmt: skip
+    ]
     try:
         picks = silver_labels(items, client)
     except LLMUnavailable:
@@ -257,8 +266,20 @@ def main() -> None:
 
     ads_m = ads.merge(pm, on=["employer_name", "location"], how="left")
     ads_m["sponsor_flag"] = ads_m["match_method"].isin(ACCEPTED_METHODS)
-    con.register("m_df", ads_m[["job_id", "employer_norm", "matched_org", "matched_town",
-                                 "match_score", "match_method", "sponsor_flag"]])  # fmt: skip
+    con.register(
+        "m_df",
+        ads_m[
+            [
+                "job_id",
+                "employer_norm",
+                "matched_org",
+                "matched_town",
+                "match_score",
+                "match_method",
+                "sponsor_flag",
+            ]
+        ],
+    )
     con.execute("CREATE OR REPLACE TABLE employer_matches AS SELECT * FROM m_df")
     con.unregister("m_df")
 

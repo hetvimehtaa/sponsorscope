@@ -76,31 +76,45 @@ def aggregate_answer(q: str, ads: pd.DataFrame) -> Answer:
     """Answer 'what share / how many / median pay' questions with computed numbers."""
     df = ads[~ads["is_agency"] & ads.get("in_scope", True)]
     scope = "direct-employer ads"
-    if re.search(r"(?i)\b(graduate|entry|junior)\b", q):
-        df, scope = df[df["seniority"] == "entry"], "entry-level direct-employer ads"
+    if re.search(r"(?i)non-senior|junior and mid|entry and mid", q):
+        df, scope = df[df["seniority"] != "senior"], "non-senior direct-employer ads"
+    elif re.search(r"(?i)\b(graduate|entry|junior)\b", q):
+        df, scope = df[df["seniority"] == "entry"], "entry-level (by title) direct-employer ads"
     groups = {"all": df}
     if re.search(r"(?i)sponsor", q):
-        groups = {"licensed sponsors": df[df["sponsor_flag"]],
-                  "non-sponsors": df[~df["sponsor_flag"]]}  # fmt: skip
+        groups = {
+            "licensed sponsors": df[df["sponsor_flag"]],
+            "non-sponsors": df[~df["sponsor_flag"]],
+        }
     skills = [s for s in _skills_in(q) if s in df.columns]
     parts = []
     if re.search(r"(?i)salary|pay|£", q):
         for name, g in groups.items():
             d = g[g["salary_disclosed"]]
             if len(d):
-                parts.append(f"{name}: median advertised salary £{d['salary_mid'].median():,.0f} "
-                             f"(n = {len(d):,} ads with a disclosed salary)")  # fmt: skip
+                parts.append(
+                    f"{name}: median advertised salary £{d['salary_mid'].median():,.0f} "
+                    f"(n = {len(d):,} ads with a disclosed salary)"
+                )
     for s in skills:
         for name, g in groups.items():
             if len(g):
                 parts.append(f"{name}: {g[s].mean():.1%} of {len(g):,} ads mention {s}")
     if not parts:
-        return Answer(question=q, answer="", refused=True, route="aggregate",
-                      reason="I could not map this question to a computable statistic "
-                             "(name a skill from the taxonomy, or ask about salary).")  # fmt: skip
-    return Answer(question=q, route="aggregate", mode="computed",
-                  answer=f"Computed over {scope} (one snapshot of Reed.co.uk): "
-                  + "; ".join(parts) + ".")  # fmt: skip
+        return Answer(
+            question=q,
+            answer="",
+            refused=True,
+            route="aggregate",
+            reason="I could not map this question to a computable statistic "
+            "(name a skill from the taxonomy, or ask about salary).",
+        )
+    return Answer(
+        question=q,
+        route="aggregate",
+        mode="computed",
+        answer=f"Computed over {scope} (one snapshot of Reed.co.uk): " + "; ".join(parts) + ".",
+    )
 
 
 def _citations(hits: list[Hit]) -> list[Citation]:
@@ -117,47 +131,72 @@ def _citations(hits: list[Hit]) -> list[Citation]:
 
 
 class Assistant:
-    def __init__(self, retriever: Retriever | None = None, llm: LLMClient | None = None,
-                 ads: pd.DataFrame | None = None, refuse_below: float = REFUSE_RERANK):  # fmt: skip
+    def __init__(
+        self,
+        retriever: Retriever | None = None,
+        llm: LLMClient | None = None,
+        ads: pd.DataFrame | None = None,
+        refuse_below: float = REFUSE_RERANK,
+    ):
         self.retriever = retriever or Retriever()
         self.llm = llm or LLMClient()
         self.ads = ads
         self.refuse_below = refuse_below
 
-    def ask(self, question: str, filters: dict | None = None, mode: str = "hybrid",
-            rerank: bool = True) -> Answer:  # fmt: skip
+    def ask(
+        self, question: str, filters: dict | None = None, mode: str = "hybrid", rerank: bool = True
+    ) -> Answer:
         t0 = time.perf_counter()
         q = validate_question(question)
         if ADVICE.search(q):
-            return Answer(question=q, answer="", refused=True, route="out_of_scope",
-                          reason="This tool describes job adverts. It does not give careers or "
-                                 "immigration advice.")  # fmt: skip
+            return Answer(
+                question=q,
+                answer="",
+                refused=True,
+                route="out_of_scope",
+                reason="This tool describes job adverts. It does not give careers or "
+                "immigration advice.",
+            )
         if AGGREGATE.search(q) and self.ads is not None:
             a = aggregate_answer(q, self.ads)
             a.latency_s = time.perf_counter() - t0
             return a
         hits = self.retriever.search(q, k=TOP_K, mode=mode, rerank=rerank, filters=filters)
         if not hits or (rerank and hits[0].score < self.refuse_below):
-            return Answer(question=q, answer="", refused=True, reason="Not enough evidence in "
-                          "the collected adverts.", latency_s=time.perf_counter() - t0)  # fmt: skip
+            return Answer(
+                question=q,
+                answer="",
+                refused=True,
+                reason="Not enough evidence in the collected adverts.",
+                latency_s=time.perf_counter() - t0,
+            )
         cites = _citations(hits)
         context = "\n\n".join(
-            wrap_untrusted(str(c.n), f"{c.title} | {c.employer} | sponsor={h.row['sponsor_flag']}"
-                           f"\n{redact(h.row['text'])}")
+            wrap_untrusted(
+                str(c.n),
+                f"{c.title} | {c.employer} | sponsor={h.row['sponsor_flag']}"
+                f"\n{redact(h.row['text'])}",
+            )
             for c, h in zip(cites, hits, strict=True)
-        )  # fmt: skip
+        )
         try:
             from sponsorscope.llm import usage_summary
 
             before = usage_summary(self.llm.cache_dir)
-            res = self.llm.generate(PROMPT_VERSION, PROMPT.format(question=q, context=context),
-                                    LLMAnswer)  # fmt: skip
+            res = self.llm.generate(
+                PROMPT_VERSION, PROMPT.format(question=q, context=context), LLMAnswer
+            )
             after = usage_summary(self.llm.cache_dir)
             used = [c for c in cites if c.n in set(res.cited)]
             if res.refused or not used:
-                return Answer(question=q, answer=res.answer, refused=True, mode="llm",
-                              reason="The model found the evidence insufficient.",
-                              latency_s=time.perf_counter() - t0)  # fmt: skip
+                return Answer(
+                    question=q,
+                    answer=res.answer,
+                    refused=True,
+                    mode="llm",
+                    reason="The model found the evidence insufficient.",
+                    latency_s=time.perf_counter() - t0,
+                )
             return Answer(
                 question=q,
                 answer=res.answer,
@@ -169,9 +208,13 @@ class Assistant:
             )
         except LLMUnavailable:
             lines = [f"[{c.n}] {c.title}, {c.employer}" for c in cites]
-            return Answer(question=q, mode="extractive", citations=cites,
-                          answer="Most relevant adverts (no LLM configured): " + "; ".join(lines),
-                          latency_s=time.perf_counter() - t0)  # fmt: skip
+            return Answer(
+                question=q,
+                mode="extractive",
+                citations=cites,
+                answer="Most relevant adverts (no LLM configured): " + "; ".join(lines),
+                latency_s=time.perf_counter() - t0,
+            )
 
 
 def load_prompt(version: str) -> str:

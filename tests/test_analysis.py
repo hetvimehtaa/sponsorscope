@@ -11,17 +11,20 @@ from sponsorscope.analysis.skills_compare import cohens_h, compare
 def synthetic_ads(n=400, seed=0):
     rng = np.random.default_rng(seed)
     sponsor = rng.random(n) < 0.4
-    return pd.DataFrame({
-        "employer_name": [f"emp{i % 60}" for i in range(n)],
-        "sponsor_flag": sponsor,
-        "Python": np.where(sponsor, rng.random(n) < 0.7, rng.random(n) < 0.3),
-        "Excel": rng.random(n) < 0.5,
-        "role_family": rng.choice(["data_analyst", "business_analyst"], n),
-        "seniority": rng.choice(["entry", "mid"], n),
-        "region": rng.choice(["London", "Other UK"], n),
-        "contract_type": "Permanent",
-        "full_time": True,
-    })  # fmt: skip
+    return pd.DataFrame(
+        {
+            "employer_name": [f"emp{i % 60}" for i in range(n)],
+            "sponsor_flag": sponsor,
+            "Python": np.where(sponsor, rng.random(n) < 0.7, rng.random(n) < 0.3),
+            "Excel": rng.random(n) < 0.5,
+            "role_family": rng.choice(["data_analyst", "business_analyst"], n),
+            "seniority": rng.choice(["entry", "mid"], n),
+            "region": rng.choice(["London", "Other UK"], n),
+            "contract_type": "Permanent",
+            "full_time": True,
+            "is_agency": False,
+        }
+    )
 
 
 def test_compare_detects_planted_difference():

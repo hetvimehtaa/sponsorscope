@@ -78,8 +78,13 @@ def score(a: str, b: str, **_: object) -> float:
 
 
 def _result(idx: RegisterIndex, i: int, s: float, method: str, norm: str) -> dict:
-    return {"employer_norm": norm, "matched_org": idx.orgs[i], "matched_town": idx.towns[i],
-            "match_score": float(s), "match_method": method}  # fmt: skip
+    return {
+        "employer_norm": norm,
+        "matched_org": idx.orgs[i],
+        "matched_town": idx.towns[i],
+        "match_score": float(s),
+        "match_method": method,
+    }
 
 
 def match_one(
@@ -90,8 +95,13 @@ def match_one(
     review: float = REVIEW_THRESHOLD,
 ) -> dict:
     norm = normalise_name(employer)
-    base = {"employer_norm": norm, "matched_org": None, "matched_town": None,
-            "match_score": 0.0, "match_method": "none"}  # fmt: skip
+    base = {
+        "employer_norm": norm,
+        "matched_org": None,
+        "matched_town": None,
+        "match_score": 0.0,
+        "match_method": "none",
+    }
     if not norm:
         return base
     if norm in idx.exact:

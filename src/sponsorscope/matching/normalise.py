@@ -6,9 +6,26 @@ import re
 import unicodedata
 
 LEGAL_SUFFIXES = {
-    "ltd", "limited", "plc", "llp", "llc", "lp", "inc", "incorporated", "corp",
-    "corporation", "co", "company", "gmbh", "sa", "ag", "bv", "uk", "gb", "the",
-}  # fmt: skip
+    "ltd",
+    "limited",
+    "plc",
+    "llp",
+    "llc",
+    "lp",
+    "inc",
+    "incorporated",
+    "corp",
+    "corporation",
+    "co",
+    "company",
+    "gmbh",
+    "sa",
+    "ag",
+    "bv",
+    "uk",
+    "gb",
+    "the",
+}
 TRADING_AS = re.compile(r"\s+(?:t/a|t\.a\.|trading as)\s+", re.I)
 NON_ALNUM = re.compile(r"[^a-z0-9 ]+")
 WS = re.compile(r"\s+")
@@ -46,11 +63,37 @@ def block_key(normalised: str) -> str:
 # Words that rarely distinguish one organisation from another; removing them gives a "core"
 # name so that brand names ("Barclays") meet legal entities ("Barclays Bank PLC").
 GENERIC_WORDS = {
-    "bank", "banking", "group", "holdings", "holding", "services", "service", "international",
-    "global", "europe", "european", "solutions", "technologies", "technology", "consulting",
-    "consultancy", "partners", "management", "operations", "execution", "trading", "enterprises",
-    "worldwide", "uk", "and", "of", "systems", "digital", "ventures", "capital",
-}  # fmt: skip
+    "bank",
+    "banking",
+    "group",
+    "holdings",
+    "holding",
+    "services",
+    "service",
+    "international",
+    "global",
+    "europe",
+    "european",
+    "solutions",
+    "technologies",
+    "technology",
+    "consulting",
+    "consultancy",
+    "partners",
+    "management",
+    "operations",
+    "execution",
+    "trading",
+    "enterprises",
+    "worldwide",
+    "uk",
+    "and",
+    "of",
+    "systems",
+    "digital",
+    "ventures",
+    "capital",
+}
 
 # Common brand acronyms -> normalised register name (applied to the ad side only).
 ALIASES = {

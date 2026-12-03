@@ -19,7 +19,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "assistant", lambda: asst)
     monkeypatch.setattr(main, "PROCESSED", tmp_path)
     pd.DataFrame({"skill": ["Python"], "diff": [0.1]}).to_csv(
-        tmp_path / "phase4_compare_entry.csv", index=False
+        tmp_path / "phase4_compare_main.csv", index=False
     )
     return TestClient(main.app)
 

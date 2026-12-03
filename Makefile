@@ -80,7 +80,7 @@ check-phase3:
 	.venv/bin/pytest tests/test_skills_regex.py tests/test_skills_eval.py && test -f docs/skills_evaluation.md
 
 check-phase4:
-	test -f docs/skills_findings.md && test -f docs/figures/skills_prevalence_entry.png
+	test -f docs/skills_findings.md && test -f docs/figures/skills_prevalence_main.png
 
 check-phase5:
 	test -f docs/pay_findings.md && test -f docs/figures/pay_skill_premia.png

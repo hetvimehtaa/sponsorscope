@@ -81,7 +81,8 @@ def error_analysis(pred: dict, gold: dict, ids: list[int], n: int = 5) -> tuple[
 def main() -> None:
     con = connect(DB_PATH)
     ads = con.execute(
-        "SELECT job_id, job_title, description, role_family, seniority FROM ads_clean"
+        "SELECT job_id, job_title, description, role_family, seniority FROM ads_clean "
+        "WHERE role_family != 'other'"  # analysis scope, decision D4
     ).df()
     silver_ads = stratified_sample(
         ads[ads["role_family"] != "other"], "role_family", SILVER_N, min_per=5, seed=42
@@ -222,7 +223,7 @@ def main() -> None:
         f"**{final}**. {reason}",
         "",
         f"The final skills table `ad_skills` in DuckDB has {len(table):,} skill mentions across "
-        f"{n_ads_with:,} ads.",
+        f"{n_ads_with:,} of {len(ads):,} data and analytics ads.",
         "",
         "## Limitations",
         "",

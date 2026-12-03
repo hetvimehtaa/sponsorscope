@@ -115,6 +115,29 @@ def write_gold_sheet(sample: pd.DataFrame) -> None:
     out.to_csv(GOLD_SHEET, index=False)
 
 
+def _recall_bound(pm: pd.DataFrame, sample: pd.DataFrame, metrics: dict) -> list[str]:
+    """When no silver sponsors turn up among sampled unmatched pairs, the bootstrap CI for
+    recall collapses to 100%. Report a conservative bound from the Wilson upper limit instead."""
+    none_s = sample[sample["match_method"] == "none"]
+    k = int(none_s["silver_is_sponsor"].sum())
+    if k > 0 or none_s.empty:
+        return []
+    from sponsorscope.evaluation.metrics import wilson_ci
+
+    upper = wilson_ci(0, len(none_s))[1]
+    n_none = int((pm["match_method"] == "none").sum())
+    flagged = int(pm["match_method"].isin(ACCEPTED_METHODS).sum())
+    tp = flagged * metrics["precision"]
+    low = tp / (tp + upper * n_none)
+    return [
+        f"- Caution: 0 of {len(none_s)} sampled unmatched pairs were silver sponsors, so the "
+        f"bootstrap interval for recall is degenerate. The Wilson 95% upper bound on the miss "
+        f"rate among the {n_none:,} unmatched pairs is {upper:.1%}, which means recall could be "
+        f"as low as about {low:.0%}. An earlier run on fewer ads, with a different sample, "
+        "estimated recall at 66%. Treat recall as uncertain until the gold sheet is filled in."
+    ]
+
+
 def _org(x) -> str:
     return x if isinstance(x, str) and x else "no match"
 
@@ -201,6 +224,7 @@ def write_report(
             f"{_fmt_ci(metrics['precision'], metrics['precision_ci'])}",
             f"- Recall of sponsor_flag (silver-label estimate): "
             f"{_fmt_ci(metrics['recall'], metrics['recall_ci'])}",
+            *_recall_bound(pm, sample, metrics),
             "",
             "Per-stratum agreement between sponsor_flag and the silver label:",
             "",

@@ -27,7 +27,9 @@ ROLE_RULES: list[tuple[str, re.Pattern]] = [
         "data_analyst",
         re.compile(
             r"(?i)data analy|insights? analy|\bbi\b|business intelligence|reporting analy|"
-            r"analytics|data engineer|mi analy|management information"
+            r"analytics|data engineer|mi analy|management information|data architect|databricks|"
+            r"data (?:platform|governance|quality|management|officer|manager|specialist|"
+            r"steward|modell?er)|statistician|econometric"
         ),
     ),
     ("consulting", re.compile(r"(?i)consult")),

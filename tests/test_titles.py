@@ -33,6 +33,8 @@ def test_seniority(title, expected):
         ("Junior Data Analyst", "data_analyst"),
         ("Power BI Analyst", "data_analyst"),
         ("Consulting Analyst", "consulting"),
+        ("Data Architect", "data_analyst"),
+        ("Data Governance Officer", "data_analyst"),
         ("Credit Risk Analyst", "finance_fintech"),
         ("IT Analyst", "technology_analyst"),
         ("Graduate Analyst", "other_analyst"),

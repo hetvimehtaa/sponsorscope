@@ -31,3 +31,14 @@ Provenance of every dataset in data/.
 - Detail fetch failures: 0
 - Raw JSON cache: data/cache/reed/ (local only, not published)
 - Source: Reed.co.uk Jobseeker API. Jobs data courtesy of Reed.co.uk.
+
+## Reed job ads (recorded 2026-12-03 12:01 UTC)
+
+- Collection run: 2026-12-03T02:26:59+00:00 to 2026-12-03T12:01:21+00:00
+- Search terms (36): graduate data analyst; graduate business analyst; graduate analyst; graduate data scientist; graduate AI engineer; graduate machine learning engineer; graduate fintech analyst; graduate consulting analyst; graduate technology analyst; junior data analyst; junior business analyst; junior analyst; junior data scientist; junior AI engineer; junior machine learning engineer; junior fintech analyst; junior consulting analyst; junior technology analyst; entry level data analyst; entry level business analyst; entry level analyst; entry level data scientist; entry level AI engineer; entry level machine learning engineer; entry level fintech analyst; entry level consulting analyst; entry level technology analyst; data analyst; business analyst; analyst; data scientist; AI engineer; machine learning engineer; fintech analyst; consulting analyst; technology analyst
+- Direct-employer-only terms (24): data; analytics; data science; machine learning; insight analyst; insights analyst; BI analyst; business intelligence analyst; reporting analyst; MI analyst; data engineer; product analyst; marketing analyst; commercial analyst; pricing analyst; risk analyst; research analyst; operations analyst; financial analyst; SQL; Power BI; Python; graduate scheme; graduate programme
+- Max results per term: 1000
+- Search hits: 28,337; unique job IDs: 7,443
+- Detail fetch failures: 0
+- Raw JSON cache: data/cache/reed/ (local only, not published)
+- Source: Reed.co.uk Jobseeker API. Jobs data courtesy of Reed.co.uk.

@@ -32,9 +32,25 @@ DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 def _transient(exc: BaseException) -> bool:
-    """Rate limits and overload (429, 500, 503) are retried; other errors are raised."""
+    """Rate limits, overload (429, 5xx) and dropped connections are retried; others are raised."""
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-    return code in (429, 500, 502, 503, 504)
+    if code in (429, 500, 502, 503, 504):
+        return True
+    names = {c.__name__ for c in type(exc).__mro__}
+    transport = (
+        "RemoteProtocolError",
+        "ConnectError",
+        "ReadError",
+        "WriteError",
+        "ReadTimeout",
+        "ConnectTimeout",
+        "TimeoutException",
+        "TransportError",
+        "NetworkError",
+        "ConnectionError",
+        "TimeoutError",
+    )
+    return any(n in names for n in transport)
 
 
 @retry(
@@ -70,7 +86,11 @@ def _gemini_backend() -> Backend:
 
     from sponsorscope.config import get_secret
 
-    client = genai.Client(api_key=get_secret("GEMINI_API_KEY"))
+    # A hard per-request timeout, so a dropped connection is retried instead of hanging forever.
+    timeout_ms = int(os.environ.get("LLM_TIMEOUT_S", "180")) * 1000
+    client = genai.Client(
+        api_key=get_secret("GEMINI_API_KEY"), http_options=types.HttpOptions(timeout=timeout_ms)
+    )
 
     def call(prompt: str, model: str, schema: type[BaseModel] | None) -> tuple[str, dict]:
         cfg = types.GenerateContentConfig(temperature=0)

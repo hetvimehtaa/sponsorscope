@@ -56,3 +56,15 @@ def test_transient_errors_retried(tmp_path, monkeypatch):
 
     c = llm.LLMClient(provider="fake", cache_dir=tmp_path, min_interval=0, backend=flaky)
     assert c.generate("t", "p") == "ok" and state["n"] == 3
+
+
+def test_transient_connection_errors():
+    """Synthetic exceptions only (unit test)."""
+    from sponsorscope.llm import _transient
+
+    class RemoteProtocolError(Exception):
+        pass
+
+    assert _transient(RemoteProtocolError("Server disconnected"))
+    assert _transient(ConnectionResetError())
+    assert not _transient(ValueError("bad schema"))

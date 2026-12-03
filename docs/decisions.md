@@ -45,3 +45,18 @@ Ingestion, cleaning and matching still run on all ads, and data_quality.md repor
 3. **Main population.** Non-senior ads (entry or mid) from direct employers in data and analytics roles, with seniority as a control. Ads that are entry level by title are reported as a subgroup with their real n. Senior ads are a comparison group.
 4. **Skill-pay question.** "Which skills are associated with higher pay" uses every data or analytics ad that discloses a salary, agency ads included, controlling for poster type. This does not need the sponsor flag.
 5. **Sponsor pay comparison.** Uses direct-employer ads only, with honest, wide intervals.
+
+## D6. Silver skill labels use gemini-3.5-flash-lite (2026-12-03)
+
+The preferred silver annotator (`gemini-3.5-flash`, served as gemini-3.6-flash) reached its free-tier
+cap of 20 requests per day. `gemini-3.1-flash-lite`, `gemini-3.7-flash` and `gemini-3.8-flash` all
+returned 503 (overloaded) on three probes 20 s apart. So the silver set is annotated by
+`gemini-3.5-flash-lite`, the same model as the LLM extractor, using a different prompt that requires
+a verbatim quote for every skill. Mitigations:
+
+- The LLM extractor must beat regex by 0.05 F1 to be chosen.
+- The report states the bias.
+- The human gold sheet (`make revalidate`) is the final check.
+
+Set `SILVER_MODELS` to rerun with another model when quota allows. Every Gemini call now also has a
+180-second request timeout (`LLM_TIMEOUT_S`), after one run hung on a dropped connection.

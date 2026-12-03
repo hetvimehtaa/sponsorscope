@@ -6,6 +6,7 @@ Run: python -m sponsorscope.skills.pipeline
 from __future__ import annotations
 
 import json
+import os
 from datetime import UTC, datetime
 
 import numpy as np
@@ -14,14 +15,16 @@ import pandas as pd
 from sponsorscope.config import DB_PATH, DOCS
 from sponsorscope.evaluation.metrics import stratified_sample
 from sponsorscope.ingest.warehouse import connect
-from sponsorscope.llm import SKIP_NOTE, LLMClient, LLMUnavailable, first_available
+from sponsorscope.llm import SKIP_NOTE, LLMClient, LLMUnavailable, _transient
 from sponsorscope.skills import embedding_extractor as emb
 from sponsorscope.skills import llm_extractor, regex_extractor
 from sponsorscope.skills.taxonomy import TAXONOMY
 
 SILVER_N = 100
-# Preferred silver annotator first; fallback is a different model from the extractor.
-SILVER_MODELS = ["gemini-3.5-flash", "gemini-3.1-flash-lite"]
+# Silver annotator(s), tried in order (decision D6). On 2026-12-03 gemini-3.5-flash hit its
+# free-tier cap (20 requests/day) and the other flash models returned 503, so only
+# gemini-3.5-flash-lite (also the extractor) was available. Override with SILVER_MODELS=a,b.
+SILVER_MODELS = os.environ.get("SILVER_MODELS", "gemini-3.5-flash-lite").split(",")
 GOLD_SHEET = DOCS / "human_validation" / "skills_gold.csv"
 REPORT = DOCS / "skills_evaluation.md"
 LLM_MARGIN = 0.05  # LLM must beat regex F1 by this much to be chosen (shared-model bias)
@@ -90,13 +93,24 @@ def main() -> None:
     records = silver_ads.to_dict("records")
     ids = silver_ads["job_id"].tolist()
 
-    silver_client = first_available(SILVER_MODELS)
     extract_client = LLMClient()
-    try:
-        silver = llm_extractor.silver_annotate(records, silver_client)
-    except LLMUnavailable:
-        REPORT.write_text(f"# Skill extraction evaluation\n\nSilver reference set {SKIP_NOTE}.\n")
-        silver = None
+    silver, silver_client = None, LLMClient(model=SILVER_MODELS[0])
+    # The whole silver set comes from ONE model: if the preferred model stays overloaded after
+    # retries, the full set is redone with the next model (no mixing of annotators).
+    for m in SILVER_MODELS:
+        silver_client = LLMClient(model=m)
+        try:
+            silver = llm_extractor.silver_annotate(records, silver_client)
+            break
+        except LLMUnavailable:
+            REPORT.write_text(
+                f"# Skill extraction evaluation\n\nSilver reference set {SKIP_NOTE}.\n"
+            )
+            break
+        except Exception as exc:  # noqa: BLE001
+            if not _transient(exc):
+                raise
+            print(f"silver model {m} unavailable after retries; trying the next model", flush=True)
 
     methods: dict[str, dict] = {}
     methods["regex"] = {
@@ -197,6 +211,12 @@ def main() -> None:
         f"(`{emb.MODEL_NAME}`, max segment cosine; threshold chosen by 5-fold CV, "
         f"per-fold {thr_folds}, final {chosen_thr}).",
     ]
+    if silver_client.model == extract_client.model:
+        lines.append(
+            "- **Caveat:** the silver annotator and the LLM extractor are the same model, so the "
+            "LLM extractor's silver scores are biased upward. That is why it must beat regex by "
+            f"{LLM_MARGIN:.2f} F1 to be chosen. The human gold sheet is the real test."
+        )
     if llm_note:
         lines.append(f"- {llm_note}")
     if not comp.empty:

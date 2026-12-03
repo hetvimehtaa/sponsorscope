@@ -78,3 +78,10 @@ def test_poster_type_with_direct_ids():
     assert poster_type("Acme", 2, {2}, {1}) == ("agency", "reed_api_filter")
     assert poster_type("Acme", 3, {2}, {1}) == ("unknown", "none")
     assert poster_type("Acme Recruitment", 1, set(), {1}) == ("agency", "name_pattern")
+
+
+def test_missing_fields_become_none():
+    raw = pd.DataFrame([synthetic_reed_job(1), {"jobId": 2, "jobTitle": "Data Analyst"}])
+    clean, _ = clean_ads(raw, set())
+    row = clean.set_index("job_id").loc[2]
+    assert row["description"] == "" and not row["salary_disclosed"]

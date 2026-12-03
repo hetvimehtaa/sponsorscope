@@ -43,6 +43,11 @@ def load_ads(con: duckdb.DuckDBPyConnection, cache_dir: Path = REED_CACHE) -> di
         return {"raw_ads": 0}
     agency_path = cache_dir / "agency_ids.json"
     agency_ids = set(json.loads(agency_path.read_text())) if agency_path.exists() else set()
+    # Reed returns an all-empty record (jobId 0, no title) for ads withdrawn since the search
+    empty = (raw["jobId"].fillna(0).astype(int) == 0) | raw["jobTitle"].fillna("").str.strip().eq(
+        ""
+    )
+    raw = raw[~empty].reset_index(drop=True)
     direct_path = cache_dir / "direct_ids.json"
     direct_ids = set(json.loads(direct_path.read_text())) if direct_path.exists() else None
     clean, dup = clean_ads(raw, agency_ids, direct_ids)
@@ -63,7 +68,12 @@ def load_ads(con: duckdb.DuckDBPyConnection, cache_dir: Path = REED_CACHE) -> di
         con.execute("CREATE OR REPLACE TABLE search_hits AS SELECT * FROM hits_df")
         con.unregister("hits_df")
 
-    stats = {"raw_ads": len(raw), "clean_ads": len(clean), **dup}
+    stats = {
+        "raw_ads": len(raw) + int(empty.sum()),
+        "empty_records": int(empty.sum()),
+        "clean_ads": len(clean),
+        **dup,
+    }
     con.execute(
         "CREATE OR REPLACE TABLE load_stats AS SELECT * FROM (SELECT ?::JSON AS stats)",
         [json.dumps(stats)],

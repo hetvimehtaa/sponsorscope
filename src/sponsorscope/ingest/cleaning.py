@@ -127,6 +127,8 @@ def clean_ads(
 ) -> tuple[pd.DataFrame, dict]:
     """Turn raw Reed detail records (one row per API response) into the clean ads table."""
     rows = []
+    # fields missing from some API responses arrive as NaN; normalise them to None
+    raw = raw.astype(object).where(raw.notna(), None)
     for r in raw.to_dict("records"):
         desc = strip_html(r.get("jobDescription"))
         sal = clean_salary(

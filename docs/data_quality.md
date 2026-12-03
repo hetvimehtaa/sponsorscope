@@ -1,32 +1,37 @@
 # Data quality report
 
-Generated 2026-12-02 21:35 UTC by `make quality` from data/processed/sponsorscope.duckdb.
+Generated 2026-12-03 02:23 UTC by `make quality` from data/processed/sponsorscope.duckdb.
 
 ## Counts
 
-- Raw ad detail records: 1,696
+- Raw ad detail records: 5,894
+- Empty records (ad withdrawn before details were fetched): 1
 - Duplicates removed (same job ID): 0
-- Duplicates removed (same employer, title, location and text): 77
-- Clean ads: 1,619
-- Ads posted between 2024-07-05 00:00:00 and 2026-11-11 00:00:00
+- Duplicates removed (same employer, title, location and text): 573
+- Clean ads: 5,320
+- Ads posted between 2024-07-05 00:00:00 and 2026-12-02 00:00:00
 - Sponsor register rows: 142,569
 
 ## Salary
 
-- Salary disclosure rate (usable annual GBP salary): 77.8%
+- Salary disclosure rate (usable annual GBP salary): 63.5%
 - Outcome of salary cleaning:
-  - ok: 1,260
-  - missing: 218
-  - rate_per_day: 102
-  - rate_per_hour: 29
-  - non_gbp: 10
-- Midpoint salary, disclosed ads: P10 £30,000, median £35,000, P90 £80,000
+  - ok: 3,380
+  - missing: 1,422
+  - rate_per_day: 280
+  - rate_per_hour: 194
+  - non_gbp: 42
+  - implausible: 2
+- Midpoint salary, disclosed ads: P10 £30,000, median £36,500, P90 £77,500
 
-## Recruitment-agency flag
+## Who posted the ad
 
-- reed_api_filter: 1,360
-- none: 162
-- name_pattern: 97
+Reed's postedByDirectEmployer and postedByRecruitmentAgency search filters, plus an agency-name pattern. 'unknown' means the ad came only from a capped mixed search. Only 'direct' ads enter the main analysis.
+
+- agency (reed_api_filter): 2,850
+- direct (reed_api_filter): 1,540
+- agency (name_pattern): 897
+- unknown (none): 33
 
 ## Missingness (null or empty)
 
@@ -45,12 +50,13 @@ Generated 2026-12-02 21:35 UTC by `make quality` from data/processed/sponsorscop
 | full_time | 0 | 0.0% |
 | part_time | 0 | 0.0% |
 | salary_type | 0 | 0.0% |
-| salary_text | 203 | 12.5% |
-| salary_min | 359 | 22.2% |
-| salary_max | 359 | 22.2% |
-| salary_mid | 359 | 22.2% |
+| salary_text | 1,363 | 25.6% |
+| salary_min | 1,940 | 36.5% |
+| salary_max | 1,940 | 36.5% |
+| salary_mid | 1,940 | 36.5% |
 | salary_disclosed | 0 | 0.0% |
 | salary_reason | 0 | 0.0% |
+| poster | 0 | 0.0% |
 | is_agency | 0 | 0.0% |
 | agency_source | 0 | 0.0% |
 | job_url | 0 | 0.0% |

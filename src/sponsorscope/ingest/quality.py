@@ -47,6 +47,8 @@ def build_report() -> str:
         "## Counts",
         "",
         f"- Raw ad detail records: {stats['raw_ads']:,}",
+        f"- Empty records (ad withdrawn before details were fetched): "
+        f"{stats.get('empty_records', 0):,}",
         f"- Duplicates removed (same job ID): {stats['dup_job_id']:,}",
         f"- Duplicates removed (same employer, title, location and text): {stats['dup_content']:,}",
         f"- Clean ads: {n:,}",

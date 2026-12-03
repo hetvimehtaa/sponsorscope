@@ -28,7 +28,13 @@ def test_load_register_and_ads(tmp_path):
         == "Acme Analytics Limited"
     )
     stats = load_ads(con, cache)
-    assert stats == {"raw_ads": 2, "clean_ads": 2, "dup_job_id": 0, "dup_content": 0}
+    assert stats == {
+        "raw_ads": 2,
+        "empty_records": 0,
+        "clean_ads": 2,
+        "dup_job_id": 0,
+        "dup_content": 0,
+    }
     assert con.execute("SELECT count(*) FROM ads_clean WHERE is_agency").fetchall()[0][0] == 1
 
 

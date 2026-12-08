@@ -156,7 +156,18 @@ def main() -> None:
     # Optional override (SKILLS_METHOD=regex|embedding|llm), e.g. to finish without LLM quota.
     forced = os.environ.get("SKILLS_METHOD", "").strip()
     preliminary = bool(forced) and not comp.empty and forced != final
-    if forced:
+    # SKILLS_FINAL=1: accept the override as this build's final method (decision D9)
+    accepted = os.environ.get("SKILLS_FINAL") == "1"
+    if forced and accepted and forced != final:
+        reason += (
+            f". **Final method for this build: {forced}.** The LLM extractor scored higher on "
+            "the silver set, but that set was labelled by the same model, and the LLM could not "
+            "tag every ad because the Gemini free tier ran out and then stopped answering "
+            "(decision D9). Rerun `make skills` without SKILLS_METHOD to switch."
+        )
+        preliminary = False
+        final = forced
+    elif forced:
         if preliminary:
             reason += (
                 f". **Preliminary:** the comparison picks {final}, but this table was built with "

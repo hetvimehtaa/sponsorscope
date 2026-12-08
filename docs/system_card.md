@@ -38,3 +38,18 @@ Job ads can contain personal data about recruiters. The project removes it befor
 
 ## Labels and metrics
 Every evaluation metric is labelled **silver** (created by code or an LLM) or **gold** (verified by hand). Gold sheets are in `docs/human_validation/`. Sheets that contain ad text are stored locally only. `make revalidate` recomputes the metrics from gold labels.
+
+## Measured performance (2026-12-08, all silver)
+
+| component | metric | value |
+|---|---|---|
+| Employer matching | precision (95% CI) | 84.0% (70.5% to 93.8%) |
+| Skill extraction (LLM, `gemini-3.5-flash-lite`) | micro-F1 against silver set of 100 ads | 0.804 |
+| Retrieval (hybrid + rerank) | Recall@5 / MRR on 30 lookups | 0.97 / 0.92 |
+| Assistant | correct, 40 questions | 90% |
+| Assistant | refusal precision / recall | 82% / 90% |
+| Assistant | LLM-judged faithful / citations correct (8 answers) | 88% / 88% |
+| Guardrails | intended refusals in `docs/assistant_samples.md` | 5 of 5 (plus 3 real questions refused) |
+
+The silver labels and the judge come from the same model family as the system, so these
+figures are likely optimistic. Gold validation is still pending.

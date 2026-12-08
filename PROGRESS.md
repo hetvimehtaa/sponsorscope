@@ -267,3 +267,30 @@ bullets come after the overnight rerun.
 - 333 of the calls were `skills_extract_v1` on `gemini-3.5-flash-lite`.
 - All calls were free tier, so the cost is £0. At list prices the cost would depend on the
   model; I have not estimated it.
+
+## 2026-12-04 to 2026-12-08: Overnight run stalled; build completed on LLM tags
+
+- **2026-12-04.** The 08:30 UTC job started but made no progress. The Mac was on battery with
+  the lid closed, and macOS clamshell sleep overrides `caffeinate`, so the job only ran in
+  seconds-long wake windows. I stopped it at about 10:40 UTC.
+- **2026-12-08.** With the Mac on mains power, Gemini answered in about 4 seconds per call. The
+  remaining LLM tagging batches finished, so the LLM extractor is final (decision D9). These
+  checks passed: `make check-phase3`, `check-phase4`, `check-phase5` and `check-phase7`.
+- **Phase 3:** `ad_skills` holds 14,463 LLM skill mentions.
+- **Phase 4:** in the main population (n = 354), 10 of 27 skills differ (BH q < 0.05). Without
+  Capgemini (123 of 201 sponsor ads), 0 of 14 differ. The regex run gave the same conclusion.
+- **Phase 5:**
+  - Sponsor effect on direct ads: +6.1% (95% CI -10.8% to +26.2%), unchanged because it does not
+    depend on skills.
+  - CV, log salary: LightGBM R² 0.15 ± 0.69, MAE £9,705. OLS R² -0.89 ± 2.64, MAE £10,815.
+  - Largest premia: Tableau +13.8%, C++/C# +13.5%, Leadership +10.4%.
+- **Phase 7 (silver):**
+  - 90% of 40 questions correct (lookup 70%, unanswerable 90%). The LLM sometimes declines
+    lookups, which lowers the lookup score.
+  - Refusal precision 82% (11 refusals), recall 90%.
+  - LLM judge, 8 answers: faithful 88%, citations correct 88%.
+- **Phase 6 samples:** 8 of 20 refused. That is all 5 intended refusals plus 3 real lookups:
+  two because of the rerank threshold, one because the LLM declined.
+- **Phase 11:** wrote `README.md`, `docs/methodology.md`, `docs/demo_script.md` and
+  `docs/resume_bullets.md`. Updated `docs/findings.md` and the system card.
+- **LLM use to date:** 519 calls, 2,443,721 input tokens and 230,572 output tokens (`usage_summary()`). Free tier, so £0 billed.

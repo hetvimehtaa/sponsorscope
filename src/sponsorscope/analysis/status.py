@@ -20,4 +20,7 @@ def skills_banner() -> list[str]:
             "extractor tagged every ad. These numbers will be replaced.",
             "",
         ]
-    return [f"Skill tags: `{s['final']}` extractor (see `docs/skills_evaluation.md`).", ""]
+    return [
+        f"Skill tags: `{s['final']}` extractor (see `docs/skills_evaluation.md`, decision D9).",
+        "",
+    ]

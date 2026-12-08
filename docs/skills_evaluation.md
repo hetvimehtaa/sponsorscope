@@ -1,6 +1,6 @@
 # Skill extraction evaluation (Phase 3)
 
-Generated 2026-12-03 18:05 UTC by `python -m sponsorscope.skills.pipeline`.
+Generated 2026-12-08 01:04 UTC by `python -m sponsorscope.skills.pipeline`.
 
 - Taxonomy: 7 groups, 55 skills (`src/sponsorscope/skills/taxonomy.py`).
 - Silver reference set: 100 ads, stratified by role family (seed 42), annotated by `gemini-3.5-flash-lite`. Each skill needs a verbatim quote, and quotes not found in the ad are dropped. **All metrics below are silver-label estimates.**
@@ -44,9 +44,9 @@ Generated 2026-12-03 18:05 UTC by `python -m sponsorscope.skills.pipeline`.
 
 ## Final method
 
-**regex**. Highest micro-F1 against the silver set, after requiring the LLM extractor to beat regex by at least 0.05 F1, because the silver labels come from the same model family and so favour it. Micro-F1: regex 0.741, llm 0.804, embedding 0.398. **Preliminary:** the comparison picks llm, but this table was built with regex (`SKILLS_METHOD=regex`) because the Gemini free-tier daily quota ran out before all ads were tagged. Results based on it are preliminary.
+**llm**. Highest micro-F1 against the silver set, after requiring the LLM extractor to beat regex by at least 0.05 F1, because the silver labels come from the same model family and so favour it. Micro-F1: regex 0.741, llm 0.804, embedding 0.398
 
-The final skills table `ad_skills` in DuckDB has 18,593 skill mentions across 3,117 of 3,367 data and analytics ads.
+The final skills table `ad_skills` in DuckDB has 14,463 skill mentions across 2,930 of 3,367 data and analytics ads.
 
 ## Limitations
 

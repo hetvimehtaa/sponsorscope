@@ -75,3 +75,14 @@ To get results sooner, Phases 3 to 10 were first run with
 on regex tags carry a "Preliminary" banner, generated from
 `data/processed/phase3_summary.json`. The 08:30 UTC job reruns everything with the chosen
 method.
+
+## D9. LLM skill tags are final (2026-12-08)
+
+On 2026-12-08 the Mac was on power and Gemini answered again (about 4 s per call). The
+remaining 88 batches were tagged, so the Phase 3 choice (LLM extractor, silver micro-F1 0.804
+against 0.741 for regex) now stands with no override. The preliminary regex results from
+2026-12-03 (D8) are superseded.
+
+The caveat from D6 still applies: the silver labels come from the same model, so the LLM's
+lead is inflated. Human gold labels (`make revalidate`) should confirm the choice. To compare,
+rerun with `SKILLS_METHOD=regex SKILLS_FINAL=1 make skills compare pay`.

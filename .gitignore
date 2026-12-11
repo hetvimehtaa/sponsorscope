@@ -23,3 +23,8 @@ docs/human_validation/retrieval_gold.csv
 docs/human_validation/judge_gold.csv
 mlflow.db
 mlartifacts/
+
+# Personal files kept local
+PROJECT_BRIEF.md
+docs/resume_bullets.md
+docs/demo_script.md

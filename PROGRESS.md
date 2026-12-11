@@ -291,6 +291,5 @@ bullets come after the overnight rerun.
   - LLM judge, 8 answers: faithful 88%, citations correct 88%.
 - **Phase 6 samples:** 8 of 20 refused. That is all 5 intended refusals plus 3 real lookups:
   two because of the rerank threshold, one because the LLM declined.
-- **Phase 11:** wrote `README.md`, `docs/methodology.md`, `docs/demo_script.md` and
-  `docs/resume_bullets.md`. Updated `docs/findings.md` and the system card.
+- **Phase 11:** wrote `README.md`, `docs/methodology.md` and a demo script. Updated `docs/findings.md` and the system card.
 - **LLM use to date:** 519 calls, 2,443,721 input tokens and 230,572 output tokens (`usage_summary()`). Free tier, so £0 billed.

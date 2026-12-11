@@ -4,7 +4,17 @@
 Register of Licensed Sponsors ask for different skills, or advertise different pay, than other
 employers? And which skills go with higher advertised pay?
 
-**Answer (one Reed.co.uk snapshot, December 2026).**
+**Short answer:** not in any robust way. Sponsor ads seem to ask for different skills only
+because one employer posted 61% of them, and there is no detectable sponsor pay gap.
+
+![Sponsor vs non-sponsor skill gaps, with and without the top sponsor employer](docs/figures/readme_headline.png)
+
+*Non-senior direct-employer data ads, Reed.co.uk, 2 to 3 December 2026. The 14 skills shown
+are those still testable without Capgemini; the other differing skills (AWS, consulting,
+machine learning and more) become too rare to test once it is removed. Made by
+`scripts/make_readme_figure.py`.*
+
+**Answer in detail (one Reed.co.uk snapshot, December 2026).**
 
 - **Skills:** sponsor ads look different at first. 10 of 27 skills differ after correction, for
   example AWS appears in 27.9% of sponsor ads against 3.9% of others. But one employer,
